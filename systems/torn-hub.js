@@ -15,6 +15,8 @@ import { renderAdminView } from "./admin.js";
 import { openSkillChallenge } from "./skill-challenge.js";
 import { renderTutorialBanner } from "./tutorial.js";
 import { renderCityMapView } from "./city-map.js";
+import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
+import { renderExtrasView } from "./extras.js";
 
 let activeSub = "map";
 let casinoMaxBet = DEFAULT_CASINO_MAX_BET;
@@ -30,6 +32,7 @@ const HOW_TO_TEXT = {
   factions: "Tritt einem Kartell bei, erobere Stadtviertel, schütze dein Geld im Immobilien-Tresor (Vault) und gründe Firmen (Level 1–5) für passives Einkommen.",
   missions: "Erfülle Missionen für Cash, XP und Merit-Punkte. Investiere Merits in dauerhafte Perks wie mehr Crime-Cash oder Bankzinsen.",
   casino: "Spiele Würfel, Roulette, Blackjack, Slots oder Quick-Crash. Alle Einsätze sind gedeckelt, damit die Wirtschaft fair bleibt.",
+  extras: "Hole dir deinen täglichen Login-Streak ab, starte Co-op-Heists mit der Klasse, biete bei der Schwarzmarkt-Auktion und lies die Neon-City Times.",
   social: "Chatte live mit der ganzen Klasse oder sende anderen Spielern direkt Geld.",
   admin: "Verwalte Casino-Limits, vergib Boni oder setze die Demo-Season zurück."
 };
@@ -64,27 +67,20 @@ function showMainSection(sub) {
 
 export function initTornHub({ getState, showToast }) {
   const subnav = document.getElementById("torn-subnav");
-  const syncFromHash = () => {
-    const h = window.location.hash.replace("#", "");
-    if (h && subnav?.querySelector(`.torn-nav-btn[data-sub="${h}"]`)) {
-      activeSub = h;
-      subnav.querySelectorAll(".torn-nav-btn").forEach((b) => {
-        b.classList.toggle("active", b.dataset.sub === activeSub);
-      });
-      showMainSection(activeSub);
-    }
-  };
-  syncFromHash();
-  window.addEventListener("hashchange", () => {
-    syncFromHash();
-    renderTornHub({ getState, showToast, force: true });
-  });
+  const soundBtn = document.getElementById("btn-sound-toggle");
+  if (soundBtn) {
+    soundBtn.textContent = isSoundEnabled() ? "🔊 Sound: AN" : "🔇 Sound: AUS";
+    soundBtn.addEventListener("click", () => {
+      const on = toggleSound();
+      soundBtn.textContent = on ? "🔊 Sound: AN" : "🔇 Sound: AUS";
+    });
+  }
 
   if (subnav) {
     subnav.querySelectorAll(".torn-nav-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
+        playSound("click");
         activeSub = btn.dataset.sub;
-        window.location.hash = activeSub;
         subnav.querySelectorAll(".torn-nav-btn").forEach((b) => {
           b.classList.toggle("active", b === btn);
         });
@@ -584,8 +580,69 @@ export function renderTornHub({ getState, showToast, force = false }) {
         const spent = spendMoney(me, bet);
         if (!spent) return showToast("Nicht genug Geld!", "err");
         const res = resolveCasinoGame(game, bet);
+        playSound(res.win > 0 ? "coin" : "fail");
         await updatePlayer(me.uid, { ...spent, cash: (spent.cash || 0) + res.win });
         setResult(res.msg);
+      }
+    });
+  } else if (activeSub === "extras") {
+    renderExtrasView({
+      container,
+      me,
+      players: st.players,
+      events: st.events,
+      onClaimDaily: async () => {
+        const streak = (me.dailyStreak || 0) + 1;
+        const bonus = streak * 500;
+        playSound("coin");
+        await updatePlayer(me.uid, {
+          cash: (me.cash || 0) + bonus,
+          energy: 100,
+          nerve: 30,
+          dailyStreak: streak,
+          lastDailyClaim: Date.now()
+        });
+        showToast(`Tagesbonus Tag ${streak}: +${bonus.toLocaleString("de-DE")} € + volle Energy & Nerve!`, "ok");
+      },
+      onStartCoopHeist: async () => {
+        const curNerve = me.nerve ?? 30;
+        if (curNerve < 8) return showToast("Nicht genug Nerve (8 benötigt)!", "err");
+        const spent = spendMoney(me, 1000);
+        if (!spent) return showToast("1.000 € Einsatz benötigt!", "err");
+        openSkillChallenge({
+          title: "Co-op-Heist: Zentralbank-Konvoi",
+          difficulty: 2,
+          onSuccess: async () => {
+            const gain = Math.round(3500 + Math.random() * 4000);
+            playSound("win");
+            await updatePlayer(me.uid, {
+              ...spent,
+              nerve: curNerve - 8,
+              dirtyCash: (me.dirtyCash || 0) + gain,
+              xp: (me.xp || 0) + 120
+            });
+            await addEvent(`🤝 ${me.name} hat beim Co-op-Heist ${gain.toLocaleString("de-DE")} € Schwarzgeld erbeutet!`);
+            showToast(`Co-op-Heist geglückt! +${gain.toLocaleString("de-DE")} € Schwarzgeld (+120 XP)`, "ok");
+          },
+          onFail: async () => {
+            playSound("fail");
+            await updatePlayer(me.uid, { ...spent, nerve: curNerve - 8 });
+            showToast("Co-op-Heist verfehlt! -8 Nerve & Einsatz verloren.", "err");
+          }
+        });
+      },
+      onPlaceAuctionBid: (item, bid) => {
+        const spent = spendMoney(me, bid);
+        if (!spent) {
+          showToast("Nicht genug Geld für dieses Gebot!", "err");
+          return false;
+        }
+        playSound("coin");
+        updatePlayer(me.uid, spent);
+        addEvent(`🔨 ${me.name} bietet ${bid.toLocaleString("de-DE")} € auf "${item.name}"!`);
+        showToast(`Gebot von ${bid.toLocaleString("de-DE")} € abgegeben!`, "ok");
+        renderTornHub({ getState, showToast, force: true });
+        return true;
       }
     });
   } else if (activeSub === "social") {

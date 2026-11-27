@@ -1207,3 +1207,54 @@ button, .btn, .tab-btn, input, select {
     flex-shrink: 0;
   }
 }
+
+/* === TORN FINANCIAL-NOIR BUTTON UPGRADE (KEIN SCHLICHTES WEISS) === */
+.btn {
+  border-radius: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.btn-primary {
+  background: linear-gradient(135deg, #d97706, #f5c451) !important;
+  color: #0b0e14 !important;
+  border: 1px solid rgba(255, 220, 120, 0.45) !important;
+}
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: 0 0 16px rgba(245, 196, 81, 0.35);
+}
+.btn-ghost {
+  background: linear-gradient(135deg, #171c26, #1f2735) !important;
+  color: #e2e8f0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+.btn-ghost:hover:not(:disabled) {
+  border-color: rgba(245, 196, 81, 0.5) !important;
+  color: #f5c451 !important;
+}
+.btn-gold {
+  background: linear-gradient(135deg, #b45309, #eab308) !important;
+  color: #0b0e14 !important;
+  border: 1px solid rgba(253, 224, 71, 0.5) !important;
+}
+.btn-danger {
+  background: linear-gradient(135deg, #991b1b, #ef4444) !important;
+  color: #fff !important;
+  border: 1px solid rgba(248, 113, 113, 0.45) !important;
+}
+.torn-nav-btn {
+  background: linear-gradient(135deg, #141923, #19202d);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+}
+.torn-nav-btn.active {
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.25), rgba(245, 196, 81, 0.18));
+  border-color: #f5c451;
+  color: #f5c451;
+  box-shadow: 0 0 12px rgba(245, 196, 81, 0.18);
+}
