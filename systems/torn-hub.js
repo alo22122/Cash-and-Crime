@@ -2,9 +2,9 @@
 import { updatePlayer, addEvent, resetDemoState } from "../firebase-service.js";
 import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, MEDS, DRUGS, COUNTRIES } from "../data/catalog.js";
 import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp } from "./crimes.js";
-import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe } from "./economy.js";
+import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel } from "./economy.js";
 import { renderCombatView, GYMS, calcBattlePower } from "./combat.js";
-import { renderTravelView } from "./travel.js";
+import { renderTravelView, COUNTRY_REQ_LEVEL } from "./travel.js";
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
 import { renderRacingView, CARS, TUNING_PARTS, calcCarPower } from "./racing.js";
 import { renderFactionsAndEmpireView, HOUSING_TIERS, COMPANIES } from "./factions.js";
@@ -14,9 +14,10 @@ import { renderSocialView } from "./social.js";
 import { renderAdminView } from "./admin.js";
 import { openSkillChallenge } from "./skill-challenge.js";
 import { renderTutorialBanner } from "./tutorial.js";
-import { renderCityMapView } from "./city-map.js";
+import { renderCityMapView, shiftTerritory } from "./city-map.js";
 import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
 import { renderExtrasView } from "./extras.js";
+import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
 
 let activeSub = "map";
 let casinoMaxBet = DEFAULT_CASINO_MAX_BET;
@@ -144,6 +145,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
       companies: me.companies,
       missions: me.claimedMissions,
       merits: me.meritPoints,
+      rpgSkills: me.rpgSkills,
       eventsLen: activeSub === "social" ? (st.events || []).length : 0
     });
     if (sig === lastRenderSig) return;
@@ -155,11 +157,25 @@ export function renderTornHub({ getState, showToast, force = false }) {
   if (activeSub === "map") {
     renderCityMapView({
       container,
+      me,
       onNavigate: (targetSub) => {
         const btn = document.querySelector(`#torn-subnav .torn-nav-btn[data-sub="${targetSub}"]`);
         if (btn) btn.click();
+      },
+      onContestDistrict: async (distId) => {
+        if (!me.faction) return showToast("Tritt erst einem Kartell unter 'Kartelle & Imperium' bei!", "err");
+        const curEn = me.energy ?? 100;
+        if (curEn < 10) return showToast("Nicht genug Energy (10 benötigt)!", "err");
+        shiftTerritory(distId, me.faction, 8);
+        playSound("win");
+        await updatePlayer(me.uid, { energy: curEn - 10 });
+        await addEvent(`🏴‍☠️ ${me.name} kämpft um Bezirk ${distId} (-10 Energy)!`);
+        showToast("Gang-Einfluss um +8% verschoben!", "ok");
+        renderTornHub({ getState, showToast, force: true });
       }
     });
+  } else if (activeSub === "skills") {
+    renderSkillsView({ container, me });
   } else if (activeSub === "crimes") {
     renderCrimesView({
       container,
@@ -250,12 +266,27 @@ export function renderTornHub({ getState, showToast, force = false }) {
       container,
       me,
       onGather: async (spotId) => {
-        const drop = resolveGather(spotId);
-        if (!drop) return;
-        const resources = { ...(me.resources || {}) };
-        resources[drop.dropId] = (resources[drop.dropId] || 0) + drop.qty;
-        await updatePlayer(me.uid, { resources });
-        showToast(`+${drop.qty} ${drop.name} gesammelt!`, "ok");
+        const curEn = me.energy ?? 100;
+        if (curEn < 5) return showToast("Nicht genug Energy (5 benötigt)!", "err");
+        openSkillChallenge({
+          title: "Rohstoffe abbauen (-5 Energy)",
+          difficulty: 1,
+          onSuccess: async () => {
+            const drop = resolveGather(spotId);
+            if (!drop) return;
+            const resources = { ...(me.resources || {}) };
+            resources[drop.dropId] = (resources[drop.dropId] || 0) + drop.qty;
+            const sk = addSkillXp(me, "gathering", 25);
+            playSound("coin");
+            await updatePlayer(me.uid, { energy: curEn - 5, resources, rpgSkills: sk.rpgSkills });
+            showToast(`+${drop.qty} ${drop.name} gesammelt! (+25 Sammeln-XP${sk.leveledUp ? ` · 🎉 Sammeln Lvl ${sk.newLevel}!` : ""})`, "ok");
+          },
+          onFail: async () => {
+            playSound("fail");
+            await updatePlayer(me.uid, { energy: curEn - 5 });
+            showToast("Abbau verfehlt! -5 Energy, keine Rohstoffe.", "err");
+          }
+        });
       },
       onBuySupplier: async (supId) => {
         const sup = SUPPLIERS[supId];
@@ -267,21 +298,33 @@ export function renderTornHub({ getState, showToast, force = false }) {
         showToast(`${sup.name} gekauft!`, "ok");
       },
       onCraftIntermediate: async (interId) => {
+        const reqLvl = getCraftReqLevel(interId);
+        if (getSkillLevel(me, "crafting") < reqLvl) return showToast(`Benötigt Crafting-Skill Level ${reqLvl}!`, "err");
+        const curEn = me.energy ?? 100;
+        if (curEn < 3) return showToast("Nicht genug Energy (3 benötigt)!", "err");
         const inter = INTERMEDIATES[interId];
         if (!canAffordRecipe(me, inter.recipe)) return showToast("Rohstoffe fehlen!", "err");
         const { resources, intermediates } = consumeRecipe(me, inter.recipe);
         intermediates[interId] = (intermediates[interId] || 0) + 1;
-        await updatePlayer(me.uid, { resources, intermediates });
-        showToast(`${inter.name} hergestellt!`, "ok");
+        const sk = addSkillXp(me, "crafting", 35);
+        playSound("coin");
+        await updatePlayer(me.uid, { energy: curEn - 3, resources, intermediates, rpgSkills: sk.rpgSkills });
+        showToast(`${inter.name} hergestellt! (+35 Crafting-XP${sk.leveledUp ? ` · 🎉 Crafting Lvl ${sk.newLevel}!` : ""})`, "ok");
       },
       onCraftTool: async (toolId) => {
+        const reqLvl = getCraftReqLevel(toolId);
+        if (getSkillLevel(me, "crafting") < reqLvl) return showToast(`Benötigt Crafting-Skill Level ${reqLvl}!`, "err");
+        const curEn = me.energy ?? 100;
+        if (curEn < 3) return showToast("Nicht genug Energy (3 benötigt)!", "err");
         const tool = TOOLS[toolId];
         if (!canAffordRecipe(me, tool.recipe)) return showToast("Materialien fehlen!", "err");
         const { resources, intermediates } = consumeRecipe(me, tool.recipe);
         const inventory = { ...(me.inventory || {}) };
         inventory[toolId] = (inventory[toolId] || 0) + 1;
-        await updatePlayer(me.uid, { resources, intermediates, inventory });
-        showToast(`${tool.name} gecraftet!`, "ok");
+        const sk = addSkillXp(me, "crafting", 45);
+        playSound("coin");
+        await updatePlayer(me.uid, { energy: curEn - 3, resources, intermediates, inventory, rpgSkills: sk.rpgSkills });
+        showToast(`${tool.name} gecraftet! (+45 Crafting-XP${sk.leveledUp ? ` · 🎉 Crafting Lvl ${sk.newLevel}!` : ""})`, "ok");
       },
       onBuyMiningRig: async (rigId) => {
         const rig = MINING_RIGS[rigId];
@@ -426,15 +469,24 @@ export function renderTornHub({ getState, showToast, force = false }) {
       me,
       onFlyAndSmuggle: async (countryId) => {
         const c = COUNTRIES[countryId];
+        const reqLvl = COUNTRY_REQ_LEVEL[countryId] || 3;
+        if ((me.level || 1) < reqLvl) return showToast(`Flug nach ${c.name} erst ab Level ${reqLvl}!`, "err");
+        const curEn = me.energy ?? 100;
+        if (curEn < 15) return showToast("Nicht genug Energy (15 benötigt)!", "err");
         const spent = spendMoney(me, c.flightCost);
         if (!spent) return showToast("Nicht genug Geld für den Flug!", "err");
-        if (Math.random() < c.customsRisk) {
-          await updatePlayer(me.uid, { ...spent, jailUntil: Date.now() + 60000 });
+        const smugLvl = getSkillLevel(me, "smuggling");
+        const effRisk = Math.max(0.02, c.customsRisk - (smugLvl - 1) * 0.015);
+        if (Math.random() < effRisk) {
+          playSound("siren");
+          await updatePlayer(me.uid, { ...spent, energy: curEn - 15, jailUntil: Date.now() + 60000 });
           return showToast(`Zoll-Kontrolle in ${c.name}! 60s Knast.`, "err");
         }
         const profit = Math.round(c.flightCost * (1.8 + Math.random() * 1.2));
-        await updatePlayer(me.uid, { ...spent, dirtyCash: (me.dirtyCash || 0) + profit });
-        showToast(`Schmuggel aus ${c.name} erfolgreich! +${profit} € Schwarzgeld.`, "ok");
+        const sk = addSkillXp(me, "smuggling", 40);
+        playSound("coin");
+        await updatePlayer(me.uid, { ...spent, energy: curEn - 15, dirtyCash: (me.dirtyCash || 0) + profit, rpgSkills: sk.rpgSkills });
+        showToast(`Schmuggel aus ${c.name} erfolgreich! +${profit} € Schwarzgeld (+40 Schmuggeln-XP).`, "ok");
       }
     });
   } else if (activeSub === "jobs") {

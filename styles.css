@@ -1258,3 +1258,19 @@ button, .btn, .tab-btn, input, select {
   color: #f5c451;
   box-shadow: 0 0 12px rgba(245, 196, 81, 0.18);
 }
+
+/* === NEON-CITY SVG MAP === */
+.svg-map-wrap {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.neon-city-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.svg-district:hover rect:first-child {
+  filter: brightness(1.25);
+}

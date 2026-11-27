@@ -7,6 +7,20 @@ import {
   LOOT_ITEMS,
   MINING_RIGS
 } from "../data/catalog.js";
+import { getSkillLevel } from "./skills.js";
+
+const CRAFT_REQ_LEVEL = {
+  steelPlates: 1,
+  ammoCasings: 1,
+  synthetics: 2,
+  microchips: 3,
+  explosives: 5,
+  lockpick: 1,
+  hackKit: 3,
+  drill: 4,
+  getawayCar: 5,
+  explosivePack: 6
+};
 
 const GATHER_SPOTS = [
   { id: "scrapyard", name: "Schrottplatz durchsuchen", drops: ["iron", "copper", "wood"] },
@@ -15,6 +29,10 @@ const GATHER_SPOTS = [
   { id: "greenhouse", name: "Gewächshaus abernten", drops: ["plants"] },
   { id: "dock", name: "Hafen-Container plündern", drops: ["oil", "kevlar"] }
 ];
+
+export function getCraftReqLevel(id) {
+  return CRAFT_REQ_LEVEL[id] || 1;
+}
 
 export function canAffordRecipe(me, recipe) {
   for (const [mat, qty] of Object.entries(recipe || {})) {
@@ -58,10 +76,12 @@ export function renderEconomyView({
   onSellLoot,
   onMeltLoot
 }) {
+  const craftLvl = getSkillLevel(me, "crafting");
+  const gatherLvl = getSkillLevel(me, "gathering");
   let html = "";
 
-  // 1. Aktiv Rohstoffe sammeln
-  html += `<div class="card"><h4>⛏️ Rohstoffe aktiv sammeln</h4><div class="btn-row">`;
+  // 1. Aktiv Rohstoffe sammeln (-5 Energy + Skill-Check)
+  html += `<div class="card"><h4>⛏️ Rohstoffe aktiv sammeln (Sammeln-Skill: Lvl ${gatherLvl} · -5 Energy + Skill-Check)</h4><div class="btn-row">`;
   for (const spot of GATHER_SPOTS) {
     const dropNames = spot.drops.map((d) => RESOURCES[d].name).join(", ");
     html += `<button class="btn btn-primary btn-sm btn-gather" data-spot="${spot.id}">${spot.name} (${dropNames})</button>`;
@@ -91,32 +111,36 @@ export function renderEconomyView({
   html += `</div></div>`;
 
   // 3. Zwischenprodukte
-  html += `<div class="card"><h4>⚙️ Zwischenprodukte herstellen</h4><div class="crime-grid">`;
+  html += `<div class="card"><h4>⚙️ Zwischenprodukte herstellen (Crafting-Skill: Lvl ${craftLvl} · -3 Energy)</h4><div class="crime-grid">`;
   for (const inter of Object.values(INTERMEDIATES)) {
     const owned = me.intermediates?.[inter.id] || 0;
-    const ok = canAffordRecipe(me, inter.recipe);
+    const reqLvl = getCraftReqLevel(inter.id);
+    const hasSkill = craftLvl >= reqLvl;
+    const ok = hasSkill && canAffordRecipe(me, inter.recipe);
     html += `
-      <div class="crime-item">
+      <div class="crime-item ${!hasSkill ? "disabled" : ""}">
         <div class="crime-top"><strong>${inter.name}</strong><span class="badge">${owned}×</span></div>
-        <div class="crime-meta"><span>${inter.desc}</span></div>
+        <div class="crime-meta"><span>${inter.desc}</span><span class="${hasSkill ? "ok" : "err"}">Crafting Lvl ${reqLvl}</span></div>
         <div class="crime-req">Rezept: ${formatRecipe(inter.recipe)}</div>
-        <button class="btn btn-primary btn-sm btn-craft-inter" data-id="${inter.id}" ${!ok ? "disabled" : ""}>Herstellen</button>
+        <button class="btn btn-primary btn-sm btn-craft-inter" data-id="${inter.id}" ${!ok ? "disabled" : ""}>${!hasSkill ? `🔒 Ab Crafting Lvl ${reqLvl}` : "Herstellen (-3 Energy)"}</button>
       </div>
     `;
   }
   html += `</div></div>`;
 
   // 4. Tools & Ausrüstung craften
-  html += `<div class="card"><h4>🛠️ Crime-Tools craften</h4><div class="crime-grid">`;
+  html += `<div class="card"><h4>🛠️ Crime-Tools craften (Crafting-Skill: Lvl ${craftLvl} · -3 Energy)</h4><div class="crime-grid">`;
   for (const tool of Object.values(TOOLS)) {
     const owned = me.inventory?.[tool.id] || 0;
-    const ok = canAffordRecipe(me, tool.recipe);
+    const reqLvl = getCraftReqLevel(tool.id);
+    const hasSkill = craftLvl >= reqLvl;
+    const ok = hasSkill && canAffordRecipe(me, tool.recipe);
     html += `
-      <div class="crime-item">
+      <div class="crime-item ${!hasSkill ? "disabled" : ""}">
         <div class="crime-top"><strong>${tool.name}</strong><span class="badge">${owned}×</span></div>
-        <div class="crime-meta"><span>${tool.desc}</span></div>
+        <div class="crime-meta"><span>${tool.desc}</span><span class="${hasSkill ? "ok" : "err"}">Crafting Lvl ${reqLvl}</span></div>
         <div class="crime-req">Rezept: ${formatRecipe(tool.recipe)}</div>
-        <button class="btn btn-primary btn-sm btn-craft-tool" data-id="${tool.id}" ${!ok ? "disabled" : ""}>Craften</button>
+        <button class="btn btn-primary btn-sm btn-craft-tool" data-id="${tool.id}" ${!ok ? "disabled" : ""}>${!hasSkill ? `🔒 Ab Crafting Lvl ${reqLvl}` : "Craften (-3 Energy)"}</button>
       </div>
     `;
   }
