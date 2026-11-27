@@ -573,12 +573,24 @@ function renderAll() {
   renderStocks(me);
   renderPvP(me);
   renderLeaderboard(me);
+  const maxEn = me.gangUpgrades?.energy ? 110 : 100;
+  const curEn = me.energy ?? 100;
+  const curNv = me.nerve ?? 30;
+  const curHp = me.hp ?? 100;
+
+  const enEl = document.getElementById("hud-energy");
+  if (enEl) enEl.textContent = `${curEn}/${maxEn}`;
+  const nvEl = document.getElementById("hud-nerve");
+  if (nvEl) nvEl.textContent = `${curNv}/30`;
+  const hpEl = document.getElementById("hud-hp");
+  if (hpEl) hpEl.textContent = `${curHp}/100`;
+
   const barEn = document.getElementById("bar-energy");
-  if (barEn) barEn.style.width = `${Math.min(100, Math.max(0, me.energy ?? 100))}%`;
+  if (barEn) barEn.style.width = `${Math.min(100, Math.max(0, (curEn / maxEn) * 100))}%`;
   const barNv = document.getElementById("bar-nerve");
-  if (barNv) barNv.style.width = `${Math.min(100, Math.max(0, ((me.nerve ?? 30) / 30) * 100))}%`;
+  if (barNv) barNv.style.width = `${Math.min(100, Math.max(0, (curNv / 30) * 100))}%`;
   const barHp = document.getElementById("bar-hp");
-  if (barHp) barHp.style.width = `${Math.min(100, Math.max(0, me.hp ?? 100))}%`;
+  if (barHp) barHp.style.width = `${Math.min(100, Math.max(0, curHp))}%`;
 
   renderInventory(me);
   checkMonopoly(me);
