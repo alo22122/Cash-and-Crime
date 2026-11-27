@@ -1,6 +1,8 @@
-// 50 Verbrechen, Diebesgut-Drops & Knast-System (1–3 Min., Kaution, Freikauf, Ausbruch)
+// 50 Verbrechen in 9 Unter-Tabs, Diebesgut-Drops & Knast-System (Torn-Style)
 import { CRIME_CATEGORIES, CRIMES } from "../data/crimes-data.js";
 import { TOOLS, LOOT_ITEMS } from "../data/catalog.js";
+
+let activeCrimeCat = CRIME_CATEGORIES[0].id;
 
 export function isJailed(player) {
   return Boolean(player?.jailUntil && player.jailUntil > Date.now());
@@ -23,7 +25,12 @@ export function renderCrimesView({ container, me, players, onExecuteCrime, onPay
   const remSec = getJailRemainingSec(me);
   const bailCost = getBailCost(me);
 
-  let html = "";
+  let html = `
+    <div class="how-to-box">
+      <strong>ℹ️ Wie funktionieren Verbrechen?</strong>
+      <span>Wähle eine Kategorie, tippe auf <b>Ausführen</b> und triff den grünen Bereich im <b>Skill-Check</b>. Jedes Verbrechen kostet <b>Nerve</b> (regeneriert alle 30s) und bringt <b>Schwarzgeld</b> + evtl. Diebesgut. Verfehlst du den Skill-Check, verlierst du nur Nerve (kein Knast). Nur bei Pech im Verbrechen selbst landest du kurz im Knast.</span>
+    </div>
+  `;
 
   if (jailed) {
     html += `
@@ -38,7 +45,6 @@ export function renderCrimesView({ container, me, players, onExecuteCrime, onPay
     `;
   }
 
-  // Andere Spieler im Knast (Freikaufen)
   const jailedOthers = Object.values(players || {}).filter((p) => p.uid !== me.uid && isJailed(p));
   if (jailedOthers.length > 0) {
     html += `<div class="card"><h4>Mitschüler im Knast (Freikaufen)</h4><div class="list-grid">`;
@@ -46,52 +52,65 @@ export function renderCrimesView({ container, me, players, onExecuteCrime, onPay
       const cost = getBailCost(p);
       html += `
         <div class="list-item">
-          <div>
-            <strong>${p.name}</strong> (${getJailRemainingSec(p)}s)
-          </div>
-          <button class="btn btn-ghost btn-bail-other" data-uid="${p.uid}">Freikaufen (${cost.toLocaleString("de-DE")} €)</button>
+          <div><strong>${p.name}</strong> (${getJailRemainingSec(p)}s)</div>
+          <button class="btn btn-ghost btn-sm btn-bail-other" data-uid="${p.uid}">Freikaufen (${cost.toLocaleString("de-DE")} €)</button>
         </div>
       `;
     }
     html += `</div></div>`;
   }
 
-  // 9 Kategorien mit allen 50 Verbrechen
+  // Sub-Tabs für die 9 Kategorien
+  html += `<div class="subtabs-bar">`;
   for (const cat of CRIME_CATEGORIES) {
-    const catCrimes = CRIMES.filter((c) => c.cat === cat.id);
-    html += `
-      <div class="card crime-cat-card">
-        <h4>${cat.name}</h4>
-        <div class="crime-grid">
-    `;
-    for (const c of catCrimes) {
-      const toolInfo = c.tool ? (TOOLS[c.tool]?.name || LOOT_ITEMS[c.tool]?.name || c.tool) : null;
-      const hasTool = !c.tool || (me.inventory?.[c.tool] || 0) > 0 || (me.loot?.[c.tool] || 0) > 0;
-      const lootName = c.loot ? LOOT_ITEMS[c.loot]?.name : null;
-
-      html += `
-        <div class="crime-item ${!hasTool || jailed ? "disabled" : ""}">
-          <div class="crime-top">
-            <strong>${c.name}</strong>
-            <span class="badge">${c.minCash.toLocaleString("de-DE")}–${c.maxCash.toLocaleString("de-DE")} €</span>
-          </div>
-          <div class="crime-meta">
-            <span>+${c.xp} XP</span>
-            <span>+${c.heat} Heat</span>
-            <span>Knast: ${Math.round(c.jailChance * 100)}%</span>
-          </div>
-          <div class="crime-req">
-            ${toolInfo ? `<span class="${hasTool ? "ok" : "err"}">Tool: ${toolInfo}</span>` : `<span>Kein Tool nötig</span>`}
-            ${lootName ? `<span class="loot-tag">Loot: ${lootName}</span>` : ""}
-          </div>
-          <button class="btn btn-primary btn-sm btn-do-crime" data-id="${c.id}" ${!hasTool || jailed ? "disabled" : ""}>Ausführen</button>
-        </div>
-      `;
-    }
-    html += `</div></div>`;
+    html += `<button class="subtab-btn ${activeCrimeCat === cat.id ? "active" : ""}" data-cat="${cat.id}">${cat.name}</button>`;
   }
+  html += `</div>`;
+
+  const currentCat = CRIME_CATEGORIES.find((c) => c.id === activeCrimeCat) || CRIME_CATEGORIES[0];
+  const catCrimes = CRIMES.filter((c) => c.cat === currentCat.id);
+
+  html += `
+    <div class="card crime-cat-card">
+      <h4>${currentCat.name}</h4>
+      <div class="crime-grid">
+  `;
+  for (const c of catCrimes) {
+    const toolInfo = c.tool ? (TOOLS[c.tool]?.name || LOOT_ITEMS[c.tool]?.name || c.tool) : null;
+    const hasTool = !c.tool || (me.inventory?.[c.tool] || 0) > 0 || (me.loot?.[c.tool] || 0) > 0;
+    const lootName = c.loot ? LOOT_ITEMS[c.loot]?.name : null;
+    const nerveCost = c.maxCash > 5000 ? 6 : c.maxCash > 1000 ? 4 : 2;
+
+    html += `
+      <div class="crime-item ${!hasTool || jailed ? "disabled" : ""}">
+        <div class="crime-top">
+          <strong>${c.name}</strong>
+          <span class="badge">${c.minCash.toLocaleString("de-DE")}–${c.maxCash.toLocaleString("de-DE")} €</span>
+        </div>
+        <div class="crime-meta">
+          <span>-${nerveCost} Nerve</span>
+          <span>+${c.xp} XP</span>
+          <span>+${c.heat} Heat</span>
+          <span>Knast: ${Math.round(c.jailChance * 100)}%</span>
+        </div>
+        <div class="crime-req">
+          ${toolInfo ? `<span class="${hasTool ? "ok" : "err"}">Tool: ${toolInfo}</span>` : `<span>Kein Tool nötig</span>`}
+          ${lootName ? `<span class="loot-tag">Loot: ${lootName}</span>` : ""}
+        </div>
+        <button class="btn btn-primary btn-sm btn-do-crime" data-id="${c.id}" ${!hasTool || jailed ? "disabled" : ""}>Ausführen (-${nerveCost} Nerve)</button>
+      </div>
+    `;
+  }
+  html += `</div></div>`;
 
   container.innerHTML = html;
+
+  container.querySelectorAll(".subtab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeCrimeCat = btn.dataset.cat;
+      renderCrimesView({ container, me, players, onExecuteCrime, onPayBail, onBreakout, onBailOutOther });
+    });
+  });
 
   container.querySelector("#btn-pay-bail")?.addEventListener("click", () => onPayBail());
   container.querySelector("#btn-breakout")?.addEventListener("click", () => onBreakout());

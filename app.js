@@ -142,6 +142,7 @@ async function boot() {
   });
 
   document.getElementById("btn-logout").addEventListener("click", async () => {
+    localStorage.removeItem("cc_player_name");
     await logoutUser();
     location.reload();
   });
@@ -572,8 +573,16 @@ function renderAll() {
   renderStocks(me);
   renderPvP(me);
   renderLeaderboard(me);
+  const barEn = document.getElementById("bar-energy");
+  if (barEn) barEn.style.width = `${Math.min(100, Math.max(0, me.energy ?? 100))}%`;
+  const barNv = document.getElementById("bar-nerve");
+  if (barNv) barNv.style.width = `${Math.min(100, Math.max(0, ((me.nerve ?? 30) / 30) * 100))}%`;
+  const barHp = document.getElementById("bar-hp");
+  if (barHp) barHp.style.width = `${Math.min(100, Math.max(0, me.hp ?? 100))}%`;
+
   renderInventory(me);
   checkMonopoly(me);
+  renderTornHub({ getState: () => state, showToast });
 }
 
 function renderCraftList(me) {

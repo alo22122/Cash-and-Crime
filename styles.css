@@ -1081,3 +1081,129 @@ button, .btn, .tab-btn, input, select {
   color: #0b0e14 !important;
   font-weight: 700;
 }
+
+/* === TORN-STYLE 3-COLUMN WORKSPACE, BARS & SUBTABS === */
+.torn-workspace {
+  display: grid;
+  grid-template-columns: 215px 1fr 290px;
+  gap: 1rem;
+  align-items: start;
+}
+.torn-left-nav {
+  background: #11151d;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  position: sticky;
+  top: 0.75rem;
+}
+.torn-nav-title {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: #9aa4b2;
+  font-weight: 700;
+  padding: 0.25rem 0.5rem 0.4rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  margin-bottom: 0.2rem;
+}
+.torn-nav-btn {
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #d6dde8;
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.torn-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.torn-nav-btn.active {
+  background: rgba(245, 196, 81, 0.14);
+  border-color: rgba(245, 196, 81, 0.45);
+  color: #f5c451;
+  font-weight: 700;
+}
+
+/* Torn HUD Progress Bars */
+.stat-bar-pill {
+  min-width: 120px;
+}
+.hud-bar {
+  width: 100%;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 0.25rem;
+}
+.hud-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.bar-energy { background: #22c55e; }
+.bar-nerve { background: #f97316; }
+.bar-hp { background: #38bdf8; }
+
+/* Sub-Tabs (e.g. 9 Crime Categories) */
+.subtabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.85rem;
+}
+.subtab-btn {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  padding: 0.45rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.subtab-btn.active {
+  background: #f5c451;
+  color: #0b0e14;
+  border-color: #f5c451;
+  font-weight: 700;
+}
+
+/* How-To Guide Box under each Menu */
+.how-to-box {
+  background: rgba(245, 196, 81, 0.07);
+  border: 1px solid rgba(245, 196, 81, 0.25);
+  border-radius: 10px;
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 0.9rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: #e2e8f0;
+}
+
+/* iPad / Tablet Responsive Torn Layout */
+@media (max-width: 1024px) {
+  .torn-workspace {
+    grid-template-columns: 1fr;
+  }
+  .torn-left-nav {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  .torn-nav-title {
+    display: none;
+  }
+  .torn-nav-btn, .subtab-btn {
+    min-height: 44px;
+    flex-shrink: 0;
+  }
+}

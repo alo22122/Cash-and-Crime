@@ -106,17 +106,17 @@
           <span class="stat-label">Security</span>
           <span id="hud-sec" class="stat-val mono">Lv. 1</span>
         </div>
-        <div class="stat-pill">
-          <span class="stat-label">Energy</span>
-          <span id="hud-energy" class="stat-val mono">100/100</span>
+        <div class="stat-pill stat-bar-pill">
+          <span class="stat-label">Energy <strong id="hud-energy" class="mono">100/100</strong></span>
+          <div class="hud-bar"><div id="bar-energy" class="hud-bar-fill bar-energy" style="width:100%"></div></div>
         </div>
-        <div class="stat-pill">
-          <span class="stat-label">Nerve</span>
-          <span id="hud-nerve" class="stat-val mono">30/30</span>
+        <div class="stat-pill stat-bar-pill">
+          <span class="stat-label">Nerve <strong id="hud-nerve" class="mono">30/30</strong></span>
+          <div class="hud-bar"><div id="bar-nerve" class="hud-bar-fill bar-nerve" style="width:100%"></div></div>
         </div>
-        <div class="stat-pill">
-          <span class="stat-label">HP</span>
-          <span id="hud-hp" class="stat-val mono">100/100</span>
+        <div class="stat-pill stat-bar-pill">
+          <span class="stat-label">HP <strong id="hud-hp" class="mono">100/100</strong></span>
+          <div class="hud-bar"><div id="bar-hp" class="hud-bar-fill bar-hp" style="width:100%"></div></div>
         </div>
       </div>
 
@@ -128,21 +128,40 @@
 
     <div id="monopoly-banner" class="monopoly-banner hidden"></div>
 
-    <div class="workspace">
+    <div class="workspace torn-workspace">
+      <!-- LEFT TORN NAVIGATION SIDEBAR -->
+      <aside class="torn-left-nav" id="torn-subnav">
+        <div class="torn-nav-title">AREAS</div>
+        <button class="torn-nav-btn active" data-sub="map">🗺️ Stadt-Map</button>
+        <button class="torn-nav-btn" data-sub="crimes">🔫 Crimes &amp; Knast</button>
+        <button class="torn-nav-btn" data-sub="combat">💪 Gym &amp; Kampf</button>
+        <button class="torn-nav-btn" data-sub="economy">🏭 Wirtschaft &amp; Crafting</button>
+        <button class="torn-nav-btn" data-sub="bank_market">🏦 Bank, Wäsche &amp; Markt</button>
+        <button class="torn-nav-btn" data-sub="stocks_view">📈 Aktienmarkt</button>
+        <button class="torn-nav-btn" data-sub="travel">✈️ Flughafen &amp; Reise</button>
+        <button class="torn-nav-btn" data-sub="jobs">💼 Berufe &amp; Kurse</button>
+        <button class="torn-nav-btn" data-sub="racing">🏎️ Street-Racing</button>
+        <button class="torn-nav-btn" data-sub="factions">🏴‍☠️ Kartelle &amp; Imperium</button>
+        <button class="torn-nav-btn" data-sub="missions">🎯 Missionen &amp; Merits</button>
+        <button class="torn-nav-btn" data-sub="casino">🎰 Casino</button>
+        <button class="torn-nav-btn" data-sub="social">💬 Social &amp; Chat</button>
+        <button class="torn-nav-btn" data-sub="admin">🛡️ Admin</button>
+      </aside>
+
       <main class="main-panel">
-        <nav class="tabs" role="tablist">
-          <button class="tab-btn active" data-tab="crime">Verbrechen &amp; Heists</button>
+        <nav class="tabs hidden" role="tablist">
+          <button class="tab-btn" data-tab="crime">Verbrechen &amp; Heists</button>
           <button class="tab-btn" data-tab="economy">Wirtschaft &amp; Markt</button>
           <button class="tab-btn" data-tab="stocks">Aktien &amp; Monopol</button>
           <button class="tab-btn" data-tab="pvp">PvP &amp; Unterwelt</button>
           <button class="tab-btn" data-tab="casino">Social Casino</button>
-          <button class="tab-btn" data-tab="torn">Torn-Imperium (16 Systeme)</button>
+          <button class="tab-btn active" data-tab="torn">Torn-Imperium</button>
         </nav>
 
         <div id="toast-area" class="toast-area"></div>
 
-        <!-- TAB 1: CRIME -->
-        <section id="tab-crime" class="tab-content active">
+        <!-- TAB 1: CRIME (Legacy hidden fallback) -->
+        <section id="tab-crime" class="tab-content">
           <div class="section-head">
             <h2>Verbrechen &amp; Skill-Minigames</h2>
             <p>Kein Energie-Limit: Spiele jederzeit! Achte aber auf dein Fahndungslevel (Heat) – ab 80% droht eine Razzia.</p>
@@ -303,26 +322,8 @@
           </div>
         </section>
 
-        <!-- TAB 6: TORN-IMPERIUM (ALLE 16 SYSTEME) -->
-        <section id="tab-torn" class="tab-content">
-          <div class="section-head">
-            <h2>Torn-Imperium — Alle 16 Systeme</h2>
-            <p>50 Verbrechen, 12 Rohstoffe, Crafting, 5-Slot-Arsenal, 5 Gyms, Weltreise, Berufe, Racing, Kartelle, Missionen, Casino, Social &amp; Admin.</p>
-          </div>
-          <div class="torn-subnav" id="torn-subnav">
-            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="map">🗺️ Stadt-Map</button>
-            <button class="btn btn-primary btn-sm torn-sub-btn active" data-sub="crimes">50 Verbrechen &amp; Knast</button>
-            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="economy">Rohstoffe, Crafting &amp; Krypto</button>
-            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="combat">Kampf, Gym &amp; Medizin</button>
-            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="travel">Weltreise &amp; Schmuggel</button>
-            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="jobs">Berufe &amp; Kurse</button>
-            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="racing">Street-Racing</button>
-            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="factions">Kartelle, Vault &amp; Firmen</button>
-            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="missions">Missionen &amp; Merits</button>
-            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="casino">Voll-Casino</button>
-            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="social">Social &amp; Chat</button>
-            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="admin">Admin</button>
-          </div>
+        <!-- MAIN TORN VIEW -->
+        <section id="tab-torn" class="tab-content active">
           <div id="tutorial-banner" class="hidden"></div>
           <div id="torn-view-container" class="torn-view-container"></div>
         </section>

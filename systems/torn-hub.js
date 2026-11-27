@@ -16,8 +16,22 @@ import { openSkillChallenge } from "./skill-challenge.js";
 import { renderTutorialBanner } from "./tutorial.js";
 import { renderCityMapView } from "./city-map.js";
 
-let activeSub = "crimes";
+let activeSub = "map";
 let casinoMaxBet = DEFAULT_CASINO_MAX_BET;
+
+const HOW_TO_TEXT = {
+  map: "Tippe auf einen Stadtbezirk auf der Karte oder nutze das linke Menü, um zwischen allen Bereichen zu wechseln. Dein Browser speichert deinen Fortschritt automatisch.",
+  economy: "Sammle 12 Rohstoffe kostenlos, kaufe automatische Lieferanten, stelle Zwischenprodukte & Crime-Tools her, schürfe Krypto-Coins oder verkaufe Diebesgut beim Hehler.",
+  combat: "Trainiere Strength, Defense, Speed & Dexterity im Gym (kostet 5 Energy pro Training), rüste 5 Waffen-/Rüstungs-Slots aus, heile dich mit Medizin oder greife Mitschüler an.",
+  travel: "Fliege in 6 Länder, kaufe günstige Spezialwaren und schmuggle sie am Zoll vorbei. Höheres Zoll-Risiko bringt höhere Gewinne!",
+  jobs: "Nimm einen legalen Beruf an, arbeite Schichten für sicheres Gehalt & Beförderungen und schließe Kurse für dauerhafte Boni ab.",
+  racing: "Kaufe ein Auto, tune Motor, Turbo, Reifen & Nitro und fahre Untergrund-Rennen gegen NPCs oder Mitschüler um Preisgeld.",
+  factions: "Tritt einem Kartell bei, erobere Stadtviertel, schütze dein Geld im Immobilien-Tresor (Vault) und gründe Firmen (Level 1–5) für passives Einkommen.",
+  missions: "Erfülle Missionen für Cash, XP und Merit-Punkte. Investiere Merits in dauerhafte Perks wie mehr Crime-Cash oder Bankzinsen.",
+  casino: "Spiele Würfel, Roulette, Blackjack, Slots oder Quick-Crash. Alle Einsätze sind gedeckelt, damit die Wirtschaft fair bleibt.",
+  social: "Chatte live mit der ganzen Klasse oder sende anderen Spielern direkt Geld.",
+  admin: "Verwalte Casino-Limits, vergib Boni oder setze die Demo-Season zurück."
+};
 
 function spendMoney(me, amount) {
   const total = (me.cash || 0) + (me.bank || 0);
@@ -32,18 +46,31 @@ function spendMoney(me, amount) {
   return { cash, bank };
 }
 
+function showMainSection(sub) {
+  const tabTorn = document.getElementById("tab-torn");
+  const tabEco = document.getElementById("tab-economy");
+  const tabStocks = document.getElementById("tab-stocks");
+  [tabTorn, tabEco, tabStocks].forEach((el) => el?.classList.remove("active"));
+
+  if (sub === "bank_market") {
+    tabEco?.classList.add("active");
+  } else if (sub === "stocks_view") {
+    tabStocks?.classList.add("active");
+  } else {
+    tabTorn?.classList.add("active");
+  }
+}
+
 export function initTornHub({ getState, showToast }) {
   const subnav = document.getElementById("torn-subnav");
   const syncFromHash = () => {
     const h = window.location.hash.replace("#", "");
-    if (h && subnav?.querySelector(`.torn-sub-btn[data-sub="${h}"]`)) {
+    if (h && subnav?.querySelector(`.torn-nav-btn[data-sub="${h}"]`)) {
       activeSub = h;
-      subnav.querySelectorAll(".torn-sub-btn").forEach((b) => {
-        const isAct = b.dataset.sub === activeSub;
-        b.classList.toggle("active", isAct);
-        b.classList.toggle("btn-primary", isAct);
-        b.classList.toggle("btn-ghost", !isAct);
+      subnav.querySelectorAll(".torn-nav-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.sub === activeSub);
       });
+      showMainSection(activeSub);
     }
   };
   syncFromHash();
@@ -53,15 +80,14 @@ export function initTornHub({ getState, showToast }) {
   });
 
   if (subnav) {
-    subnav.querySelectorAll(".torn-sub-btn").forEach((btn) => {
+    subnav.querySelectorAll(".torn-nav-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         activeSub = btn.dataset.sub;
         window.location.hash = activeSub;
-        subnav.querySelectorAll(".torn-sub-btn").forEach((b) => {
+        subnav.querySelectorAll(".torn-nav-btn").forEach((b) => {
           b.classList.toggle("active", b === btn);
-          b.classList.toggle("btn-primary", b === btn);
-          b.classList.toggle("btn-ghost", b !== btn);
         });
+        showMainSection(activeSub);
         renderTornHub({ getState, showToast });
       });
     });
@@ -87,11 +113,15 @@ export function renderTornHub({ getState, showToast }) {
     });
   }
 
+  if (activeSub === "bank_market" || activeSub === "stocks_view") {
+    return;
+  }
+
   if (activeSub === "map") {
     renderCityMapView({
       container,
       onNavigate: (targetSub) => {
-        const btn = document.querySelector(`#torn-subnav .torn-sub-btn[data-sub="${targetSub}"]`);
+        const btn = document.querySelector(`#torn-subnav .torn-nav-btn[data-sub="${targetSub}"]`);
         if (btn) btn.click();
       }
     });
@@ -560,5 +590,12 @@ export function renderTornHub({ getState, showToast }) {
         showToast("Demo-Season zurückgesetzt!", "ok");
       }
     });
+  }
+
+  if (HOW_TO_TEXT[activeSub] && !container.querySelector(".how-to-box")) {
+    const box = document.createElement("div");
+    box.className = "how-to-box";
+    box.innerHTML = `<strong>ℹ️ Wie funktioniert das?</strong> <span>${HOW_TO_TEXT[activeSub]}</span>`;
+    container.prepend(box);
   }
 }
