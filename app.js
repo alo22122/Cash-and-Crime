@@ -951,15 +951,16 @@ document.querySelector('[data-tab="torn"]')?.addEventListener("click", () => {
 
 boot();
 
-// Torn Energy & Nerve Regeneration (+5 Energy, +2 Nerve alle 30 Sekunden)
+// Energy & Nerve Regeneration (+5 Energy, +2 Nerve alle 30 Sekunden)
 setInterval(async () => {
   const me = getMe();
   if (!me || !state.uid) return;
+  const maxEn = me.gangUpgrades?.energy ? 110 : 100;
   const curEn = me.energy ?? 100;
   const curNv = me.nerve ?? 30;
-  if (curEn < 100 || curNv < 30) {
+  if (curEn < maxEn || curNv < 30) {
     await updatePlayer(me.uid, {
-      energy: Math.min(100, curEn + 5),
+      energy: Math.min(maxEn, curEn + 5),
       nerve: Math.min(30, curNv + 2)
     });
   }

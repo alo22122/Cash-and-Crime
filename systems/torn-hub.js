@@ -546,7 +546,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
           await updatePlayer(me.uid, { ...spent, energy: curEn - 15, jailUntil: Date.now() + 60000 });
           return showToast(`Zoll-Kontrolle in ${c.name}! 60s Knast.`, "err");
         }
-        const profit = Math.round(c.flightCost * (1.8 + Math.random() * 1.2));
+        const profit = Math.round(c.flightCost * (1.45 + Math.random() * 0.6));
         const sk = addSkillXp(me, "smuggling", 40);
         playSound("coin");
         await updatePlayer(me.uid, { ...spent, energy: curEn - 15, dirtyCash: (me.dirtyCash || 0) + profit, rpgSkills: sk.rpgSkills });
@@ -748,7 +748,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
           title: "Co-op-Heist: Zentralbank-Konvoi",
           difficulty: 2,
           onSuccess: async () => {
-            const gain = Math.round(3500 + Math.random() * 4000);
+            const gain = Math.round(2500 + Math.random() * 2500);
             playSound("win");
             await updatePlayer(me.uid, {
               ...spent,

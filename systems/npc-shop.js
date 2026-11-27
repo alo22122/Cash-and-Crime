@@ -41,7 +41,7 @@ export function renderNpcShopAndInventoryView({
 
   let html = `
     <div class="how-to-box">
-      <strong>ℹ️ Wie funktioniert der NPC-Shop &amp; dein Torn-Inventar?</strong>
+      <strong>ℹ️ Wie funktioniert der NPC-Shop &amp; dein Stadt-Inventar?</strong>
       <span>Der NPC-Kiosk verkauft <b>Booster</b> (max. ${HOURLY_LIMIT}× pro Stunde/Spieler) und <b>Basic-Waffen/Rüstungen</b>. High-End-Gear gibt es nur per Crafting oder Auktion! Booster haben einen <b>2-Minuten-Cooldown</b> und können auch auf dem Marktplatz verkauft werden.</span>
     </div>
 
@@ -65,7 +65,7 @@ export function renderNpcShopAndInventoryView({
     </div>
 
     <div class="card">
-      <h4>🎒 Dein Torn-Inventar &amp; Booster ${cdSec > 0 ? `<span class="badge">⏳ Cooldown: ${cdSec}s</span>` : ""}</h4>
+      <h4>🎒 Dein Stadt-Inventar &amp; Booster ${cdSec > 0 ? `<span class="badge">⏳ Cooldown: ${cdSec}s</span>` : ""}</h4>
       <div class="crime-grid">
         ${Object.values(BOOSTERS).map((b) => {
           const owned = me.boosters?.[b.id] || 0;
