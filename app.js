@@ -14,6 +14,9 @@ import {
 } from "./firebase-service.js";
 import { startHackMinigame, startSafeMinigame, runCrashRound } from "./minigames.js";
 import { initTornHub, renderTornHub } from "./systems/torn-hub.js";
+import { CITY_STOCKS } from "./data/catalog.js";
+import { getHouseMaxEnergy } from "./systems/factions.js";
+import { getMaxNerve } from "./systems/crimes.js";
 
 const ROLES = {
   hacker: { label: "Tech & Hacker", bonusItem: "hackKit" },
@@ -264,6 +267,14 @@ function startPassiveLoop() {
       const canLaunder = Math.min(dirty, count * def.launderPerTick);
       dirty -= canLaunder;
       laundered += canLaunder;
+    }
+
+    // Stock Benefit Blocks (ab 10 Aktien Dividende)
+    for (const [targetUid, shares] of Object.entries(me.sharesOwned || {})) {
+      if (targetUid !== me.uid && shares >= 10) passiveIncome += Math.floor(shares / 10) * 150;
+    }
+    for (const [sym, shares] of Object.entries(me.cityShares || {})) {
+      if (shares >= 10 && CITY_STOCKS[sym]) passiveIncome += Math.floor(shares / 10) * CITY_STOCKS[sym].dividend;
     }
 
     const totalCleanGain = Math.round(passiveIncome + laundered);
@@ -573,7 +584,8 @@ function renderAll() {
   renderStocks(me);
   renderPvP(me);
   renderLeaderboard(me);
-  const maxEn = me.gangUpgrades?.energy ? 110 : 100;
+  const maxEn = getHouseMaxEnergy(me);
+  const maxNv = getMaxNerve(me);
   const curEn = me.energy ?? 100;
   const curNv = me.nerve ?? 30;
   const curHp = me.hp ?? 100;
@@ -581,14 +593,14 @@ function renderAll() {
   const enEl = document.getElementById("hud-energy");
   if (enEl) enEl.textContent = `${curEn}/${maxEn}`;
   const nvEl = document.getElementById("hud-nerve");
-  if (nvEl) nvEl.textContent = `${curNv}/30`;
+  if (nvEl) nvEl.textContent = `${curNv}/${maxNv}`;
   const hpEl = document.getElementById("hud-hp");
   if (hpEl) hpEl.textContent = `${curHp}/100`;
 
   const barEn = document.getElementById("bar-energy");
   if (barEn) barEn.style.width = `${Math.min(100, Math.max(0, (curEn / maxEn) * 100))}%`;
   const barNv = document.getElementById("bar-nerve");
-  if (barNv) barNv.style.width = `${Math.min(100, Math.max(0, (curNv / 30) * 100))}%`;
+  if (barNv) barNv.style.width = `${Math.min(100, Math.max(0, (curNv / maxNv) * 100))}%`;
   const barHp = document.getElementById("bar-hp");
   if (barHp) barHp.style.width = `${Math.min(100, Math.max(0, curHp))}%`;
 
@@ -761,6 +773,42 @@ function renderMarket() {
 function renderStocks(me) {
   const list = document.getElementById("stocks-list");
   list.innerHTML = "";
+
+  // Fiktive Stadt-Aktien (mit Benefit Blocks ab 10 Aktien)
+  for (const st of Object.values(CITY_STOCKS)) {
+    const owned = me.cityShares?.[st.id] || 0;
+    const blocks = Math.floor(owned / 10);
+    const row = document.createElement("div");
+    row.className = "row-item";
+    row.innerHTML = `
+      <div class="row-info">
+        <strong>📈 ${st.name} (${st.id}) ${blocks > 0 ? `<span class="tag tag-gold">${blocks}× Benefit Block (+${blocks * st.dividend} €)</span>` : ""}</strong>
+        <span class="mono">Kurs: ${fmt(st.price)} · Deine Aktien: ${owned} (Benefit ab 10×)</span>
+      </div>
+      <div class="inline-form">
+        <button class="btn btn-primary btn-sm" data-cact="buy5">+5 Kaufen</button>
+        <button class="btn btn-ghost btn-sm" data-cact="sell5" ${owned < 5 ? "disabled" : ""}>-5 Verkaufen</button>
+      </div>
+    `;
+    row.querySelector('[data-cact="buy5"]').addEventListener("click", async () => {
+      const latest = getMe();
+      const cost = 5 * st.price;
+      const spent = spendCleanMoney(latest, cost);
+      if (!spent) return showToast(`Nicht genug sauberes Geld (${fmt(cost)} nötig).`, "err");
+      const cityShares = { ...(latest.cityShares || {}), [st.id]: (latest.cityShares?.[st.id] || 0) + 5 };
+      await updatePlayer(latest.uid, { ...spent, cityShares });
+      showToast(`5× ${st.name} gekauft!`, "ok");
+    });
+    row.querySelector('[data-cact="sell5"]').addEventListener("click", async () => {
+      const latest = getMe();
+      if ((latest.cityShares?.[st.id] || 0) < 5) return;
+      const cityShares = { ...(latest.cityShares || {}), [st.id]: latest.cityShares[st.id] - 5 };
+      await updatePlayer(latest.uid, { bank: (latest.bank || 0) + 5 * st.price, cityShares });
+      showToast(`5× ${st.name} verkauft!`, "ok");
+    });
+    list.appendChild(row);
+  }
+
   const all = Object.values(state.players).sort((a, b) => (b.stockPrice || 100) - (a.stockPrice || 100));
 
   for (const target of all) {
@@ -951,17 +999,24 @@ document.querySelector('[data-tab="torn"]')?.addEventListener("click", () => {
 
 boot();
 
-// Energy & Nerve Regeneration (+5 Energy, +2 Nerve alle 30 Sekunden)
+// Offline-fähige Energy & Nerve Regeneration (+5 Energy, +2 Nerve alle 2 Minuten)
 setInterval(async () => {
   const me = getMe();
   if (!me || !state.uid) return;
-  const maxEn = me.gangUpgrades?.energy ? 110 : 100;
+  const now = Date.now();
+  const last = me.lastRegenAt || now;
+  const ticks = Math.floor((now - last) / 120000);
+  if (ticks <= 0) {
+    if (!me.lastRegenAt) await updatePlayer(me.uid, { lastRegenAt: now });
+    return;
+  }
+  const maxEn = getHouseMaxEnergy(me);
+  const maxNv = getMaxNerve(me);
   const curEn = me.energy ?? 100;
   const curNv = me.nerve ?? 30;
-  if (curEn < maxEn || curNv < 30) {
-    await updatePlayer(me.uid, {
-      energy: Math.min(maxEn, curEn + 5),
-      nerve: Math.min(30, curNv + 2)
-    });
-  }
-}, 30000);
+  await updatePlayer(me.uid, {
+    energy: curEn < maxEn ? Math.min(maxEn, curEn + ticks * 5) : curEn,
+    nerve: curNv < maxNv ? Math.min(maxNv, curNv + ticks * 2) : curNv,
+    lastRegenAt: last + ticks * 120000
+  });
+}, 15000);

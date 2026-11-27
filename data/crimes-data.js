@@ -24,7 +24,7 @@ export const CRIMES = [
   // 2. Ladendiebstahl & Betrug (6)
   { id: "kiosk_theft", cat: "fraud", name: "Kiosk-Diebstahl", minCash: 60, maxCash: 140, xp: 12, heat: 5, jailChance: 0.09, jailSec: 65, tool: null, loot: null },
   { id: "electronics_store", cat: "fraud", name: "Elektronikmarkt", minCash: 250, maxCash: 600, xp: 26, heat: 9, jailChance: 0.14, jailSec: 80, tool: null, loot: "dataStick" },
-  { id: "card_skimming", cat: "fraud", name: "Kreditkarten-Skimming", minCash: 400, maxCash: 950, xp: 34, heat: 11, jailChance: 0.16, jailSec: 90, tool: "hackKit", loot: null },
+  { id: "card_skimming", cat: "fraud", name: "Kreditkarten-Skimming", minCash: 400, maxCash: 950, xp: 34, heat: 11, jailChance: 0.16, jailSec: 90, tool: "skimmer", loot: null },
   { id: "counterfeit", cat: "fraud", name: "Falschgeld drucken", minCash: 650, maxCash: 1450, xp: 44, heat: 14, jailChance: 0.19, jailSec: 105, tool: null, loot: null },
   { id: "insurance_fraud", cat: "fraud", name: "Versicherungsbetrug", minCash: 950, maxCash: 2100, xp: 52, heat: 15, jailChance: 0.21, jailSec: 115, tool: null, loot: null },
   { id: "tax_evasion", cat: "fraud", name: "Steuerhinterziehung", minCash: 1500, maxCash: 3400, xp: 68, heat: 16, jailChance: 0.22, jailSec: 125, tool: null, loot: "bearerBonds" },
@@ -33,8 +33,8 @@ export const CRIMES = [
   { id: "garden_shed", cat: "burglary", name: "Gartenhaus", minCash: 90, maxCash: 220, xp: 16, heat: 6, jailChance: 0.11, jailSec: 70, tool: null, loot: null },
   { id: "apartment", cat: "burglary", name: "Wohnung", minCash: 320, maxCash: 750, xp: 28, heat: 10, jailChance: 0.15, jailSec: 85, tool: "lockpick", loot: "stolenWatch" },
   { id: "warehouse", cat: "burglary", name: "Lagerhalle", minCash: 600, maxCash: 1400, xp: 40, heat: 12, jailChance: 0.18, jailSec: 95, tool: "lockpick", loot: null },
-  { id: "jeweler", cat: "burglary", name: "Juwelier", minCash: 1200, maxCash: 2800, xp: 60, heat: 16, jailChance: 0.22, jailSec: 115, tool: "drill", loot: "jewelry" },
-  { id: "art_gallery", cat: "burglary", name: "Kunstgalerie", minCash: 2000, maxCash: 4200, xp: 78, heat: 18, jailChance: 0.24, jailSec: 130, tool: "hackKit", loot: "artPiece" },
+  { id: "jeweler", cat: "burglary", name: "Juwelier", minCash: 1200, maxCash: 2800, xp: 60, heat: 16, jailChance: 0.22, jailSec: 115, tool: "glassCutter", loot: "jewelry" },
+  { id: "art_gallery", cat: "burglary", name: "Kunstgalerie", minCash: 2000, maxCash: 4200, xp: 78, heat: 18, jailChance: 0.24, jailSec: 130, tool: "jammer", loot: "artPiece" },
   { id: "luxury_villa", cat: "burglary", name: "Luxus-Villa", minCash: 3200, maxCash: 6800, xp: 98, heat: 21, jailChance: 0.27, jailSec: 145, tool: "drill", loot: "jewelry" },
 
   // 4. Autodiebstahl (5)
@@ -46,7 +46,7 @@ export const CRIMES = [
 
   // 5. Cybercrime & Hacking (6)
   { id: "hijack_wifi", cat: "cyber", name: "WLAN kapern", minCash: 110, maxCash: 260, xp: 18, heat: 5, jailChance: 0.08, jailSec: 65, tool: null, loot: null },
-  { id: "phishing", cat: "cyber", name: "Phishing-Kampagne", minCash: 380, maxCash: 890, xp: 32, heat: 9, jailChance: 0.13, jailSec: 85, tool: "hackKit", loot: "dataStick" },
+  { id: "phishing", cat: "cyber", name: "Phishing-Kampagne", minCash: 380, maxCash: 890, xp: 32, heat: 9, jailChance: 0.13, jailSec: 85, tool: "keylogger", loot: "dataStick" },
   { id: "hack_shop_db", cat: "cyber", name: "Shop-Datenbank hacken", minCash: 900, maxCash: 2100, xp: 54, heat: 13, jailChance: 0.18, jailSec: 105, tool: "hackKit", loot: "dataStick" },
   { id: "ransomware", cat: "cyber", name: "Ransomware-Angriff", minCash: 1900, maxCash: 4200, xp: 82, heat: 17, jailChance: 0.22, jailSec: 125, tool: "hackKit", loot: "dataStick" },
   { id: "bank_server_breach", cat: "cyber", name: "Bank-Server-Breach", minCash: 3800, maxCash: 8200, xp: 120, heat: 22, jailChance: 0.26, jailSec: 150, tool: "hackKit", loot: "bearerBonds" },
@@ -78,6 +78,6 @@ export const CRIMES = [
   { id: "private_bank", cat: "heist", name: "Privatbank", minCash: 7500, maxCash: 16500, xp: 185, heat: 28, jailChance: 0.29, jailSec: 160, tool: "drill", loot: "goldBar" },
   { id: "casino_vault", cat: "heist", name: "Casino-Tresor", minCash: 12000, maxCash: 26000, xp: 240, heat: 32, jailChance: 0.32, jailSec: 170, tool: "hackKit", loot: "jewelry" },
   { id: "gold_train", cat: "heist", name: "Gold-Zug", minCash: 18000, maxCash: 38000, xp: 300, heat: 35, jailChance: 0.34, jailSec: 175, tool: "explosivePack", loot: "goldBar" },
-  { id: "central_bank", cat: "heist", name: "Zentralbank", minCash: 28000, maxCash: 60000, xp: 400, heat: 40, jailChance: 0.37, jailSec: 180, tool: "drill", loot: "bearerBonds" },
+  { id: "central_bank", cat: "heist", name: "Zentralbank", minCash: 28000, maxCash: 60000, xp: 400, heat: 40, jailChance: 0.37, jailSec: 180, tool: "thermite", loot: "bearerBonds" },
   { id: "state_reserve", cat: "heist", name: "Staatsreserve", minCash: 45000, maxCash: 95000, xp: 550, heat: 45, jailChance: 0.40, jailSec: 180, tool: "getawayCar", loot: "goldBar" }
 ];

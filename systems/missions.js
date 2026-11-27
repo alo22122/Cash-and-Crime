@@ -1,9 +1,22 @@
-// Phase 4: Level, Ränge, Missionen & Merits
+// Tägliche Duke-Missionen (Mission Credits), Meilensteine, Merits & Mission-Credit-Shop
+
 export const MISSIONS = [
   { id: "m_crimes_10", name: "Erste Schritte", desc: "Begehe 10 Verbrechen", target: 10, field: "crimesDone", rewardCash: 1500, rewardXp: 80 },
   { id: "m_crimes_50", name: "Berufskrimineller", desc: "Begehe 50 Verbrechen", target: 50, field: "crimesDone", rewardCash: 8000, rewardXp: 350 },
   { id: "m_pvp_5", name: "Straßenschläger", desc: "Gewinne 5 PvP-Kämpfe", target: 5, field: "pvpWins", rewardCash: 5000, rewardXp: 250 },
-  { id: "m_net_50k", name: "Halb-Millionär", desc: "Erreiche Level 5", target: 5, field: "level", rewardCash: 15000, rewardXp: 500 }
+  { id: "m_net_50k", name: "Aufsteiger", desc: "Erreiche Level 5", target: 5, field: "level", rewardCash: 15000, rewardXp: 500 }
+];
+
+export const DUKE_DAILY_CONTRACTS = [
+  { id: "duke_crimes", name: "Duke-Auftrag: Straßenarbeit", desc: "Begehe heute 3 Verbrechen", credits: 15, cash: 1200 },
+  { id: "duke_gym", name: "Duke-Auftrag: Schweiß & Blut", desc: "Trainiere heute im Gym", credits: 15, cash: 1000 },
+  { id: "duke_pvp", name: "Duke-Auftrag: Einschüchterung", desc: "Führe einen PvP-Kampf", credits: 25, cash: 2000 }
+];
+
+export const CREDIT_SHOP = [
+  { id: "cred_xanax", name: "1× Schwarzmarkt-Xanax", credits: 20, rewardType: "drug", rewardId: "xanax" },
+  { id: "cred_mod", name: "Spezial-Schalldämpfer (+6 DMG)", credits: 35, rewardType: "mod", rewardId: "silencer" },
+  { id: "cred_cash", name: "Duke-Koffer (+5.000 €)", credits: 25, rewardType: "cash", amount: 5000 }
 ];
 
 export const MERIT_UPGRADES = [
@@ -12,13 +25,37 @@ export const MERIT_UPGRADES = [
   { id: "merit_bank", name: "Zins-Hai (+10% Bankzinsen/Stufe)", max: 5 }
 ];
 
-export function renderMissionsView({ container, me, onClaimMission, onSpendMerit }) {
+export function renderMissionsView({ container, me, onClaimMission, onSpendMerit, onClaimDukeContract, onBuyCreditShop }) {
   const claimed = me.claimedMissions || [];
   const merits = me.meritPoints || 0;
+  const credits = me.missionCredits || 0;
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const dukeDone = me.dukeDay === todayKey ? (me.dukeClaimed || []) : [];
 
   let html = `
     <div class="card">
-      <h4>🎯 Missionen & Aufträge</h4>
+      <h4>🕶️ Tägliche Duke-Aufträge (Mission Credits: <strong>${credits}</strong>)</h4>
+      <div class="crime-grid">
+        ${DUKE_DAILY_CONTRACTS.map((d) => {
+          const isDone = dukeDone.includes(d.id);
+          return `
+            <div class="crime-item">
+              <div class="crime-top"><strong>${d.name}</strong><span class="badge">+${d.credits} Credits</span></div>
+              <div class="crime-meta"><span>${d.desc}</span><span>+${d.cash} €</span></div>
+              <button class="btn btn-gold btn-sm btn-duke" data-id="${d.id}" ${isDone ? "disabled" : ""}>${isDone ? "Heute erledigt ✅" : "Auftrag abschließen"}</button>
+            </div>
+          `;
+        }).join("")}
+      </div>
+      <div class="btn-row" style="margin-top:0.75rem;">
+        ${CREDIT_SHOP.map((c) => `
+          <button class="btn btn-primary btn-sm btn-credit-buy" data-id="${c.id}" ${credits < c.credits ? "disabled" : ""}>${c.name} (${c.credits} Credits)</button>
+        `).join("")}
+      </div>
+    </div>
+
+    <div class="card">
+      <h4>🎯 Meilenstein-Missionen</h4>
       <div class="crime-grid">
         ${MISSIONS.map((m) => {
           const prog = me[m.field] || 0;
@@ -38,7 +75,7 @@ export function renderMissionsView({ container, me, onClaimMission, onSpendMerit
     </div>
 
     <div class="card">
-      <h4>🏅 Merits & Permanente Perks (Verfügbar: ${merits} Punkte)</h4>
+      <h4>🏅 Merits &amp; Permanente Perks (Verfügbar: ${merits} Punkte)</h4>
       <div class="crime-grid">
         ${MERIT_UPGRADES.map((u) => {
           const lvl = me.merits?.[u.id] || 0;
@@ -55,6 +92,8 @@ export function renderMissionsView({ container, me, onClaimMission, onSpendMerit
 
   container.innerHTML = html;
 
+  container.querySelectorAll(".btn-duke").forEach((b) => b.addEventListener("click", () => onClaimDukeContract(b.dataset.id)));
+  container.querySelectorAll(".btn-credit-buy").forEach((b) => b.addEventListener("click", () => onBuyCreditShop(b.dataset.id)));
   container.querySelectorAll(".btn-claim-mission").forEach((b) => b.addEventListener("click", () => onClaimMission(b.dataset.id)));
   container.querySelectorAll(".btn-spend-merit").forEach((b) => b.addEventListener("click", () => onSpendMerit(b.dataset.id)));
 }

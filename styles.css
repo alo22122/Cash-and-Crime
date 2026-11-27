@@ -1274,3 +1274,28 @@ button, .btn, .tab-btn, input, select {
 .svg-district:hover rect:first-child {
   filter: brightness(1.25);
 }
+
+/* === COMBAT ARENA & FLIGHT BANNER === */
+.combat-arena {
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  border-radius: 12px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+.combat-log {
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.82rem;
+  max-height: 140px;
+  overflow-y: auto;
+  margin: 0.65rem 0;
+}
+.flight-banner {
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  border-radius: 12px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}

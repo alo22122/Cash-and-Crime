@@ -62,11 +62,36 @@ export const SUPPLIERS = {
 };
 
 export const TOOLS = {
-  lockpick: { id: "lockpick", name: "Dietrich-Set", cost: 180, recipe: { iron: 2 }, desc: "Für Einbrüche & Fahrzeuge" },
-  hackKit: { id: "hackKit", name: "Hacking-Kit", cost: 650, recipe: { microchips: 1, copper: 2 }, desc: "Für Cybercrime & Krypto-Heists" },
-  drill: { id: "drill", name: "Tresor-Bohrer", cost: 900, recipe: { steelPlates: 2, lithium: 1 }, desc: "Für Tresore & Bank-Heists" },
-  getawayCar: { id: "getawayCar", name: "Fluchtauto", cost: 2400, recipe: { steelPlates: 3, synthetics: 2 }, desc: "Nötig für organisierte Heists" },
-  explosivePack: { id: "explosivePack", name: "Sprengsatz", cost: 1400, recipe: { explosives: 2, microchips: 1 }, desc: "Für Sabotage & Groß-Heists" }
+  lockpick: { id: "lockpick", name: "Dietrich-Set", cost: 180, recipe: { iron: 2 }, desc: "Für Einbrüche & Fahrzeuge", consumable: false },
+  skimmer: { id: "skimmer", name: "Karten-Skimmer", cost: 340, recipe: { silicon: 1, copper: 2 }, desc: "Für Kreditkarten-Betrug", consumable: true },
+  glassCutter: { id: "glassCutter", name: "Glasschneider", cost: 420, recipe: { steelPlates: 1, silicon: 1 }, desc: "Für Juwelier & Kunstgalerie", consumable: false },
+  jammer: { id: "jammer", name: "Funk-Jammer", cost: 580, recipe: { microchips: 1, lithium: 1 }, desc: "Blockt Alarmanlagen", consumable: false },
+  keylogger: { id: "keylogger", name: "Keylogger-Stick", cost: 520, recipe: { microchips: 1 }, desc: "Für Phishing & Erpressung", consumable: true },
+  hackKit: { id: "hackKit", name: "Hacking-Kit", cost: 650, recipe: { microchips: 1, copper: 2 }, desc: "Für Cybercrime & Krypto-Heists", consumable: false },
+  drill: { id: "drill", name: "Tresor-Bohrer", cost: 900, recipe: { steelPlates: 2, lithium: 1 }, desc: "Für Tresore & Bank-Heists", consumable: false },
+  thermite: { id: "thermite", name: "Thermit-Lanzer", cost: 1250, recipe: { iron: 4, gunpowder: 2, chemicals: 2 }, desc: "Schmilzt Panzertüren", consumable: true },
+  getawayCar: { id: "getawayCar", name: "Fluchtauto", cost: 2400, recipe: { steelPlates: 3, synthetics: 2 }, desc: "Nötig für organisierte Heists", consumable: false },
+  explosivePack: { id: "explosivePack", name: "Sprengsatz", cost: 1400, recipe: { explosives: 2, microchips: 1 }, desc: "Für Sabotage & Groß-Heists", consumable: true }
+};
+
+export const WEAPON_MODS = {
+  silencer: { id: "silencer", name: "Schalldämpfer", cost: 1800, dmgBonus: 6, accBonus: 5 },
+  redDot: { id: "redDot", name: "Rotpunktvisier", cost: 2400, dmgBonus: 4, accBonus: 12 },
+  extMag: { id: "extMag", name: "Erweitertes Magazin", cost: 2100, dmgBonus: 10, accBonus: 0 }
+};
+
+export const WEAPON_RARITIES = [
+  { id: "normal", name: "Normal", mult: 1.0, color: "#94a3b8" },
+  { id: "rare", name: "Selten", mult: 1.15, color: "#38bdf8" },
+  { id: "epic", name: "Episch", mult: 1.32, color: "#a855f7" },
+  { id: "legendary", name: "Legendär", mult: 1.55, color: "#f5c451" }
+];
+
+export const CITY_STOCKS = {
+  NEON: { id: "NEON", name: "Neon-Tech AG", price: 140, dividend: 120 },
+  CYBR: { id: "CYBR", name: "Cyber-Bank", price: 220, dividend: 190 },
+  DRUG: { id: "DRUG", name: "Pharma-Corp", price: 180, dividend: 150 },
+  OILS: { id: "OILS", name: "Oil-Syndicate", price: 260, dividend: 240 }
 };
 
 export const LOOT_ITEMS = {

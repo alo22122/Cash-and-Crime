@@ -16,8 +16,13 @@ const CRAFT_REQ_LEVEL = {
   microchips: 3,
   explosives: 5,
   lockpick: 1,
+  skimmer: 2,
+  glassCutter: 2,
   hackKit: 3,
+  keylogger: 3,
+  jammer: 4,
   drill: 4,
+  thermite: 5,
   getawayCar: 5,
   explosivePack: 6
 };

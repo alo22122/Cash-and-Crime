@@ -1,18 +1,17 @@
-// Echte Neon-City Stadt-Karte (Satelliten/Vektor-Stil mit Häuserblöcken, Fluss, Brücken, Territorien & klickbaren Gebäude-Pins)
+// Neon-City Satelliten-Vektor-Karte (inspiriert vom klassischen Stadtplan: Küste, Insel, Autobahnkreuz, Häuserblöcke, Teardrop-Pins & Gang-Territorien)
 
 export const MAP_DISTRICTS = [
-  { id: "crimes", code: "TT-01", name: "Schatten-Gasse & Knast", icon: "🔫", x: 24, y: 24, w: 168, h: 98, pinX: 108, pinY: 66 },
-  { id: "economy", code: "TT-02", name: "Industrie-Hafen", icon: "🏭", x: 214, y: 24, w: 172, h: 98, pinX: 300, pinY: 66 },
-  { id: "combat", code: "TT-03", name: "Gym & Klinik", icon: "🥊", x: 408, y: 24, w: 168, h: 98, pinX: 492, pinY: 66 },
-  { id: "travel", code: "TT-04", name: "Neon-Airport", icon: "✈️", x: 24, y: 162, w: 168, h: 96, pinX: 108, pinY: 204 },
-  { id: "factions", code: "TT-05", name: "Syndikat-Plaza", icon: "🏴‍☠️", x: 214, y: 162, w: 172, h: 96, pinX: 300, pinY: 204 },
-  { id: "jobs", code: "TT-06", name: "Business-Tower", icon: "💼", x: 408, y: 162, w: 168, h: 96, pinX: 492, pinY: 204 },
-  { id: "racing", code: "TT-07", name: "Speedway-Oval", icon: "🏎️", x: 24, y: 288, w: 168, h: 92, pinX: 108, pinY: 330 },
-  { id: "casino", code: "TT-08", name: "Golden Mirage Casino", icon: "🎰", x: 214, y: 288, w: 172, h: 92, pinX: 300, pinY: 330 },
-  { id: "shop", code: "TT-09", name: "Kiosk & Schwarzmarkt", icon: "🏪", x: 408, y: 288, w: 168, h: 92, pinX: 492, pinY: 330 }
+  { id: "crimes", code: "TT-01", name: "Schatten-Gasse & Knast", pinColor: "#ef4444", x: 24, y: 26, w: 162, h: 96, pinX: 105, pinY: 74 },
+  { id: "economy", code: "TT-02", name: "Industrie-Hafen", pinColor: "#eab308", x: 214, y: 26, w: 172, h: 96, pinX: 300, pinY: 74 },
+  { id: "combat", code: "TT-03", name: "Gym & Klinik", pinColor: "#22c55e", x: 414, y: 26, w: 162, h: 96, pinX: 495, pinY: 74 },
+  { id: "travel", code: "TT-04", name: "Neon-Airport", pinColor: "#a855f7", x: 24, y: 146, w: 162, h: 96, pinX: 105, pinY: 194 },
+  { id: "factions", code: "TT-05", name: "Syndikat-Plaza", pinColor: "#ef4444", x: 214, y: 146, w: 172, h: 96, pinX: 300, pinY: 194 },
+  { id: "jobs", code: "TT-06", name: "Business-Tower", pinColor: "#eab308", x: 414, y: 146, w: 162, h: 96, pinX: 495, pinY: 194 },
+  { id: "racing", code: "TT-07", name: "Speedway-Oval", pinColor: "#a855f7", x: 24, y: 268, w: 162, h: 96, pinX: 105, pinY: 316 },
+  { id: "casino", code: "TT-08", name: "Hafen-Insel Casino", pinColor: "#3b82f6", x: 214, y: 268, w: 172, h: 96, pinX: 300, pinY: 316 },
+  { id: "shop", code: "TT-09", name: "Kiosk & Markt", pinColor: "#14b8a6", x: 414, y: 268, w: 162, h: 96, pinX: 495, pinY: 316 }
 ];
 
-// Territoriums-Besitz: { distId: { gangName, color, pct } }
 const territoryOwners = {};
 for (const d of MAP_DISTRICTS) {
   territoryOwners[d.id] = { gangName: "Neutral", color: "#64748b", pct: 0 };
@@ -40,31 +39,33 @@ export function conquerDistrictForGang(distId, gangName, gangColor) {
 }
 
 export function renderCityMapView({ container, me, onNavigate, onContestDistrict }) {
-  // Generiere realistische dunkle Häuserblöcke für jeden Sektor
-  const buildingBlocks = MAP_DISTRICTS.map((d) => {
-    const b1 = `<rect x="${d.x + 8}" y="${d.y + 8}" width="32" height="20" rx="2" fill="#18202c" opacity="0.85" />`;
-    const b2 = `<rect x="${d.x + 48}" y="${d.y + 10}" width="40" height="16" rx="2" fill="#1b2432" opacity="0.85" />`;
-    const b3 = `<rect x="${d.x + d.w - 44}" y="${d.y + 8}" width="34" height="22" rx="2" fill="#18202c" opacity="0.85" />`;
-    const b4 = `<rect x="${d.x + 10}" y="${d.y + d.h - 28}" width="38" height="18" rx="2" fill="#1b2432" opacity="0.85" />`;
-    const b5 = `<rect x="${d.x + d.w - 50}" y="${d.y + d.h - 26}" width="38" height="16" rx="2" fill="#18202c" opacity="0.85" />`;
-    return b1 + b2 + b3 + b4 + b5;
-  }).join("");
+  // Dichte monochrome Häuserblock-Muster wie auf einer Satellitenkarte
+  const blocks = [];
+  for (let row = 0; row < 14; row++) {
+    for (let col = 0; col < 22; col++) {
+      const bx = 14 + col * 26 + ((row % 2) * 6);
+      const by = 14 + row * 25;
+      if (by > 250 && bx > 180 && bx < 410) continue; // Hafenbucht freihalten
+      const w = 14 + ((row * 7 + col * 3) % 9);
+      const h = 10 + ((row * 5 + col * 11) % 9);
+      blocks.push(`<rect x="${bx}" y="${by}" width="${w}" height="${h}" rx="1.5" fill="#9ca3af" opacity="0.28" />`);
+    }
+  }
 
-  const svgDistricts = MAP_DISTRICTS.map((d) => {
+  const pins = MAP_DISTRICTS.map((d) => {
     const owner = territoryOwners[d.id];
     const isNeutral = owner.gangName === "Neutral";
-    const fill = isNeutral ? "rgba(15, 23, 42, 0.45)" : `${owner.color}2b`;
-    const stroke = isNeutral ? "#334155" : owner.color;
+    const stroke = isNeutral ? "rgba(56, 189, 248, 0.35)" : owner.color;
+    const fill = isNeutral ? "transparent" : `${owner.color}24`;
 
     return `
       <g class="svg-district" data-target="${d.id}" style="cursor:pointer;">
-        <rect x="${d.x}" y="${d.y}" width="${d.w}" height="${d.h}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="2" />
-        <text x="${d.x + 8}" y="${d.y + 16}" fill="#94a3b8" font-size="9" font-weight="700">${d.code} · ${isNeutral ? "FREI" : `${owner.gangName} (${owner.pct}%)`}</text>
-        <!-- Klickbarer Gebäude-Pin in der Mitte -->
-        <circle cx="${d.pinX}" cy="${d.pinY}" r="18" fill="#0f172a" stroke="${isNeutral ? "#f5c451" : owner.color}" stroke-width="2.5" />
-        <text x="${d.pinX}" y="${d.pinY + 6}" text-anchor="middle" font-size="16">${d.icon}</text>
-        <rect x="${d.x + 14}" y="${d.y + d.h - 19}" width="${d.w - 28}" height="15" rx="4" fill="rgba(9,12,18,0.88)" />
-        <text x="${d.pinX}" y="${d.y + d.h - 8}" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="700">${d.name}</text>
+        <rect x="${d.x}" y="${d.y}" width="${d.w}" height="${d.h}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="1.6" />
+        <!-- Teardrop Map Pin -->
+        <path d="M ${d.pinX} ${d.pinY + 8} C ${d.pinX - 11} ${d.pinY - 4}, ${d.pinX - 11} ${d.pinY - 18}, ${d.pinX} ${d.pinY - 18} C ${d.pinX + 11} ${d.pinY - 18}, ${d.pinX + 11} ${d.pinY - 4}, ${d.pinX} ${d.pinY + 8} Z" fill="${d.pinColor}" stroke="#0b0e14" stroke-width="1.5" />
+        <circle cx="${d.pinX}" cy="${d.pinY - 9}" r="3.5" fill="#f8fafc" />
+        <rect x="${d.x + 8}" y="${d.y + d.h - 20}" width="${d.w - 16}" height="15" rx="3" fill="rgba(7, 10, 15, 0.86)" />
+        <text x="${d.pinX}" y="${d.y + d.h - 9}" text-anchor="middle" fill="#f1f5f9" font-size="9.5" font-weight="700">${d.code} · ${d.name}</text>
       </g>
     `;
   }).join("");
@@ -72,56 +73,47 @@ export function renderCityMapView({ container, me, onNavigate, onContestDistrict
   container.innerHTML = `
     <div class="how-to-box">
       <strong>ℹ️ Wie funktioniert die Neon-City Karte?</strong>
-      <span>Tippe auf einen der runden <b>Gebäude-Pins</b> auf der Stadtkarte, um direkt dorthin zu reisen (z. B. Gym, Flughafen, Casino, Kiosk). Eroberte Sektoren (<b>TT-01 bis TT-09</b>) leuchten in der Farbe eurer Gang!</span>
+      <span>Tippe auf einen der farbigen <b>Standort-Pins</b> auf dem Satelliten-Stadtplan oder nutze die <b>Quick Links</b>, um direkt zu reisen. Eroberte Sektoren (<b>TT-01 bis TT-09</b>) werden in eurer Gang-Farbe markiert.</span>
     </div>
 
     <div class="card">
-      <div class="crime-top" style="margin-bottom:0.75rem;">
-        <h4>🗺️ Neon-City — Stadtplan &amp; Territorien</h4>
+      <div class="crime-top" style="margin-bottom:0.65rem;">
+        <h4>🗺️ MAP — Neon-City</h4>
         <div class="btn-row">
-          <span class="badge" style="color:${me?.gangColor || "#f5c451"}">Deine Gang: ${me?.gangName || "Keine"}</span>
-          <button class="btn btn-ghost btn-sm btn-map-go" data-target="bank_market">🏦 Bank &amp; Markt</button>
+          <span class="badge" style="color:${me?.gangColor || "#f5c451"}">Gang: ${me?.gangName || "Keine"}</span>
+          <button class="btn btn-ghost btn-sm btn-map-go" data-target="bank_market">🏦 Quick Link: Bank &amp; Markt</button>
           <button class="btn btn-ghost btn-sm btn-map-go" data-target="stocks_view">📈 Börse</button>
-          <button class="btn btn-ghost btn-sm btn-map-go" data-target="social">💬 Plaza</button>
+          <button class="btn btn-ghost btn-sm btn-map-go" data-target="social">💬 Social</button>
         </div>
       </div>
 
       <div class="svg-map-wrap">
-        <svg viewBox="0 0 600 400" class="neon-city-svg" xmlns="http://www.w3.org/2000/svg">
-          <!-- Satelliten-Untergrund -->
-          <rect width="600" height="400" rx="10" fill="#070a0f" />
-          <!-- Küste / Hafenwasser rechts & Fluss -->
-          <path d="M 0 132 Q 160 118, 310 138 T 600 128 L 600 154 Q 440 162, 310 156 T 0 152 Z" fill="#082f49" />
-          <path d="M 0 136 Q 160 122, 310 142 T 600 132" fill="none" stroke="#0ea5e9" stroke-width="1" opacity="0.35" />
-          <!-- Stadtpark-Grünfläche -->
-          <rect x="408" y="288" width="168" height="92" rx="8" fill="rgba(22, 101, 52, 0.25)" />
-          <!-- Flughafen-Landebahn -->
-          <rect x="34" y="232" width="148" height="10" rx="2" fill="#1e293b" />
-          <line x1="38" y1="237" x2="178" y2="237" stroke="#e2e8f0" stroke-width="1.5" stroke-dasharray="8 6" />
-          <!-- Speedway-Oval -->
-          <ellipse cx="108" cy="334" rx="64" ry="30" fill="none" stroke="#334155" stroke-width="6" />
-          <!-- Hauptstraßen & Highways -->
-          <line x1="203" y1="0" x2="203" y2="400" stroke="#1e293b" stroke-width="14" />
-          <line x1="203" y1="0" x2="203" y2="400" stroke="#f59e0b" stroke-width="1" stroke-dasharray="8 8" opacity="0.6" />
-          <line x1="397" y1="0" x2="397" y2="400" stroke="#1e293b" stroke-width="14" />
-          <line x1="397" y1="0" x2="397" y2="400" stroke="#f59e0b" stroke-width="1" stroke-dasharray="8 8" opacity="0.6" />
-          <line x1="0" y1="273" x2="600" y2="273" stroke="#1e293b" stroke-width="12" />
-          <line x1="0" y1="273" x2="600" y2="273" stroke="#f59e0b" stroke-width="1" stroke-dasharray="8 8" opacity="0.6" />
-          <!-- Brücken -->
-          <rect x="193" y="124" width="20" height="34" rx="2" fill="#334155" stroke="#64748b" stroke-width="1" />
-          <rect x="387" y="124" width="20" height="34" rx="2" fill="#334155" stroke="#64748b" stroke-width="1" />
-          <!-- Kreisverkehr -->
-          <circle cx="300" cy="273" r="16" fill="#0f172a" stroke="#f59e0b" stroke-width="2" />
-          <!-- Häuserblöcke -->
-          ${buildingBlocks}
-          <!-- Sektoren & Gebäude-Pins -->
-          ${svgDistricts}
+        <svg viewBox="0 0 600 390" class="neon-city-svg" xmlns="http://www.w3.org/2000/svg">
+          <!-- Dunkler Monochrom-Satelliten-Boden -->
+          <rect width="600" height="390" rx="8" fill="#13171e" />
+          <!-- Küstenlinie & Schwarzes Hafenwasser unten -->
+          <path d="M 0 245 Q 90 225, 165 275 T 230 390 L 420 390 Q 435 280, 515 265 T 600 245 L 600 390 L 0 390 Z" fill="#040608" />
+          <!-- Hafen-Insel unten in der Bucht -->
+          <path d="M 245 290 Q 305 265, 355 295 T 345 360 Q 285 375, 240 340 Z" fill="#1b2029" stroke="#475569" stroke-width="1.5" />
+          <!-- Brücke zur Insel -->
+          <line x1="215" y1="265" x2="260" y2="305" stroke="#64748b" stroke-width="4" />
+          <!-- Autobahn-Netz & Autobahnkreuz (Cloverleaf) -->
+          <path d="M 0 132 Q 240 112, 600 136" fill="none" stroke="#334155" stroke-width="8" />
+          <path d="M 198 0 Q 210 190, 195 390" fill="none" stroke="#334155" stroke-width="8" />
+          <path d="M 402 0 Q 395 190, 405 390" fill="none" stroke="#334155" stroke-width="7" />
+          <circle cx="201" cy="126" r="14" fill="none" stroke="#475569" stroke-width="3" />
+          <circle cx="187" cy="116" r="7" fill="none" stroke="#475569" stroke-width="2" />
+          <circle cx="215" cy="136" r="7" fill="none" stroke="#475569" stroke-width="2" />
+          <!-- Dichte Häuserblöcke -->
+          ${blocks.join("")}
+          <!-- Sektoren & Teardrop-Pins -->
+          ${pins}
         </svg>
       </div>
     </div>
 
     <div class="card">
-      <h4>⚔️ Territorien erobern (-10 Energy)</h4>
+      <h4>⚔️ Territorium-Krieg: Bezirke erobern (-10 Energy)</h4>
       <div class="crime-grid">
         ${MAP_DISTRICTS.map((d) => {
           const owner = territoryOwners[d.id];

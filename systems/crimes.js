@@ -13,7 +13,11 @@ export function getJailRemainingSec(player) {
   return Math.max(0, Math.ceil((player.jailUntil - Date.now()) / 1000));
 }
 
-export const LEVEL_XP_THRESHOLDS = [0, 500, 1500, 3500, 7500, 15000, 28000, 50000, 85000, 140000];
+export const LEVEL_XP_THRESHOLDS = [
+  0, 400, 1000, 2000, 3500, 5500, 8500, 12500, 17500, 24000,
+  32000, 42000, 54000, 68000, 85000, 105000, 130000, 160000, 195000, 235000,
+  280000, 330000, 390000, 460000, 550000
+];
 
 export function calcLevelFromXp(xp = 0) {
   let lvl = 1;
@@ -25,7 +29,17 @@ export function calcLevelFromXp(xp = 0) {
 
 export function getNextLevelXp(level = 1) {
   if (level >= LEVEL_XP_THRESHOLDS.length) return LEVEL_XP_THRESHOLDS[LEVEL_XP_THRESHOLDS.length - 1];
-  return LEVEL_XP_THRESHOLDS[level] || 140000;
+  return LEVEL_XP_THRESHOLDS[level] || 550000;
+}
+
+export function getMaxNerve(player) {
+  return Math.min(100, 30 + Math.floor((player?.crimesDone || 0) / 15) * 5);
+}
+
+export function getCrimeMinigameMode(cat) {
+  if (cat === "cyber" || cat === "fraud") return "code";
+  if (cat === "heist" || cat === "sabotage") return "sequence";
+  return "timing";
 }
 
 export function getCrimeReqLevel(crime) {
@@ -34,11 +48,11 @@ export function getCrimeReqLevel(crime) {
   if (max <= 350) return 1;
   if (max <= 1000) return 2;
   if (max <= 2500) return 3;
-  if (max <= 5000) return 4;
-  if (max <= 10000) return 5;
-  if (max <= 20000) return 6;
-  if (max <= 40000) return 8;
-  return 10;
+  if (max <= 5000) return 5;
+  if (max <= 10000) return 7;
+  if (max <= 20000) return 10;
+  if (max <= 40000) return 14;
+  return 18;
 }
 
 export function getBailCost(player) {
@@ -48,7 +62,7 @@ export function getBailCost(player) {
   return player?.job === "lawyer" ? Math.round(raw * 0.6) : raw;
 }
 
-export function renderCrimesView({ container, me, players, onExecuteCrime, onPayBail, onBreakout, onBailOutOther }) {
+export function renderCrimesView({ container, me, players, onExecuteCrime, onPayBail, onBreakout, onBailOutOther, onBustOther }) {
   const jailed = isJailed(me);
   const remSec = getJailRemainingSec(me);
   const bailCost = getBailCost(me);
@@ -59,8 +73,8 @@ export function renderCrimesView({ container, me, players, onExecuteCrime, onPay
 
   let html = `
     <div class="how-to-box">
-      <strong>ℹ️ Wie funktionieren Verbrechen? (Dein Level: ${playerLevel} · XP: ${playerXp}/${nextLevelXp})</strong>
-      <span>Wähle eine Kategorie, tippe auf <b>Ausführen</b> und triff den grünen Bereich im <b>Skill-Check</b>. Durch XP steigst du im Level auf und schaltest schwerere Verbrechen &amp; Groß-Heists frei!</span>
+      <strong>ℹ️ Wie funktionieren Verbrechen? (Level ${playerLevel}/25 · XP: ${playerXp}/${nextLevelXp} · Max-Nerve: ${getMaxNerve(me)})</strong>
+      <span>Wähle eine Kategorie, tippe auf <b>Ausführen</b> und löse den Skill-Check (Timing, Code oder Sequenz). Durch Verbrechen wächst dein <b>Natural Nerve Bar</b>! Werkzeuge können sich zu 20% abnutzen.</span>
     </div>
   `;
 
@@ -79,13 +93,16 @@ export function renderCrimesView({ container, me, players, onExecuteCrime, onPay
 
   const jailedOthers = Object.values(players || {}).filter((p) => p.uid !== me.uid && isJailed(p));
   if (jailedOthers.length > 0) {
-    html += `<div class="card"><h4>Mitschüler im Knast (Freikaufen)</h4><div class="list-grid">`;
+    html += `<div class="card"><h4>Mitschüler im Knast (Freikaufen oder Riskant Busten)</h4><div class="list-grid">`;
     for (const p of jailedOthers) {
       const cost = getBailCost(p);
       html += `
         <div class="list-item">
           <div><strong>${p.name}</strong> (${getJailRemainingSec(p)}s)</div>
-          <button class="btn btn-ghost btn-sm btn-bail-other" data-uid="${p.uid}">Freikaufen (${cost.toLocaleString("de-DE")} €)</button>
+          <div class="btn-row">
+            <button class="btn btn-ghost btn-sm btn-bail-other" data-uid="${p.uid}">Freikaufen (${cost.toLocaleString("de-DE")} €)</button>
+            <button class="btn btn-danger btn-sm btn-bust-other" data-uid="${p.uid}" ${jailed ? "disabled" : ""}>Busten (-5 Energy · Riskant!)</button>
+          </div>
         </div>
       `;
     }
@@ -145,7 +162,7 @@ export function renderCrimesView({ container, me, players, onExecuteCrime, onPay
   container.querySelectorAll(".subtab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       activeCrimeCat = btn.dataset.cat;
-      renderCrimesView({ container, me, players, onExecuteCrime, onPayBail, onBreakout, onBailOutOther });
+      renderCrimesView({ container, me, players, onExecuteCrime, onPayBail, onBreakout, onBailOutOther, onBustOther });
     });
   });
 
@@ -153,6 +170,9 @@ export function renderCrimesView({ container, me, players, onExecuteCrime, onPay
   container.querySelector("#btn-breakout")?.addEventListener("click", () => onBreakout());
   container.querySelectorAll(".btn-bail-other").forEach((btn) => {
     btn.addEventListener("click", () => onBailOutOther(btn.dataset.uid));
+  });
+  container.querySelectorAll(".btn-bust-other").forEach((btn) => {
+    btn.addEventListener("click", () => onBustOther(btn.dataset.uid));
   });
   container.querySelectorAll(".btn-do-crime").forEach((btn) => {
     btn.addEventListener("click", () => onExecuteCrime(btn.dataset.id));
@@ -198,6 +218,8 @@ export function resolveCrimeExecution(me, crimeId) {
 
   return {
     ok: true,
+    cat: crime.cat,
+    tool: crime.tool,
     dirtyGain,
     xpGain: crime.xp,
     heatGain: crime.heat,
