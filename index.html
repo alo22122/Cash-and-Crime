@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cash &amp; Crime — Klassen-Kapitalismus &amp; Unterwelt</title>
+  <meta name="description" content="Echtzeit-Multiplayer Kapitalismus- und Verbrechensspiel für bis zu 10 Spieler." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- LOBBY / JOIN OVERLAY -->
+  <div id="lobby-screen" class="lobby-screen">
+    <div class="lobby-card">
+      <div class="brand-row">
+        <span class="brand-mark">C&amp;C</span>
+        <div>
+          <h1>CASH &amp; CRIME</h1>
+          <p class="subtitle">Klassen-Kapitalismus, Aktien &amp; Unterwelt (Max. 10 Spieler)</p>
+        </div>
+      </div>
+
+      <div id="mode-banner" class="mode-banner">
+        Verbinde...
+      </div>
+
+      <form id="join-form" class="join-form">
+        <div class="role-grid">
+          <label class="role-option">
+            <input type="radio" name="auth-mode" value="register" checked />
+            <div class="role-card">
+              <strong>Neuer Account</strong>
+              <span>Registrieren &amp; bei 0 € starten</span>
+            </div>
+          </label>
+          <label class="role-option">
+            <input type="radio" name="auth-mode" value="login" />
+            <div class="role-card">
+              <strong>Einloggen</strong>
+              <span>Mit bestehendem Passwort weiterspielen</span>
+            </div>
+          </label>
+        </div>
+
+        <div class="two-col">
+          <div class="form-group">
+            <label for="auth-email">E-Mail</label>
+            <input id="auth-email" type="email" placeholder="z. B. alex@klasse.de" required />
+          </div>
+          <div class="form-group">
+            <label for="auth-password">Passwort (min. 6 Zeichen)</label>
+            <input id="auth-password" type="password" minlength="6" placeholder="••••••" required />
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="form-group">
+            <label for="player-name">Dein Spielername</label>
+            <input id="player-name" type="text" maxlength="18" placeholder="z. B. Alex" required />
+          </div>
+
+          <div class="form-group">
+            <label for="lobby-code">Klassen-Lobby-Code</label>
+            <input id="lobby-code" type="text" maxlength="8" value="KLA7" placeholder="z. B. KLA7" required />
+          </div>
+        </div>
+
+        <div id="role-section" class="form-group">
+          <label>Wähle deine Spezialisierung (3× schnellere Produktion)</label>
+          <div class="role-grid">
+            <label class="role-option">
+              <input type="radio" name="role" value="hacker" checked />
+              <div class="role-card">
+                <strong>Tech &amp; Hacker</strong>
+                <span>Baut Hacking-Kits 3× schneller</span>
+              </div>
+            </label>
+            <label class="role-option">
+              <input type="radio" name="role" value="engineer" />
+              <div class="role-card">
+                <strong>Werkstatt &amp; Tresor</strong>
+                <span>Baut Bohrer &amp; Security 3× schneller</span>
+              </div>
+            </label>
+            <label class="role-option">
+              <input type="radio" name="role" value="financier" />
+              <div class="role-card">
+                <strong>Finanz &amp; Immobilien</strong>
+                <span>Nur 5% Geldwäsche-Gebühr +25% Miete</span>
+              </div>
+            </label>
+            <label class="role-option">
+              <input type="radio" name="role" value="smuggler" />
+              <div class="role-card">
+                <strong>Schmuggler &amp; Logistik</strong>
+                <span>Baut Fluchtautos 3× schneller, -25% Heat</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div id="auth-error" class="toast err hidden"></div>
+
+        <button id="auth-submit-btn" type="submit" class="btn btn-primary btn-lg">Registrieren &amp; bei 0 € starten</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN GAME SHELL -->
+  <div id="game-shell" class="game-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-mark sm">C&amp;C</span>
+        <div>
+          <div class="topbar-title">CASH &amp; CRIME</div>
+          <div class="topbar-meta">
+            Lobby: <strong id="hud-lobby">KLA7</strong> ·
+            <span id="hud-mode-tag">DEMO</span> ·
+            <span id="hud-role-tag">Hacker</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">Bargeld (Riskant)</span>
+          <span id="hud-cash" class="stat-val mono text-green">0 €</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Bank (Sicher)</span>
+          <span id="hud-bank" class="stat-val mono text-gold">0 €</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Schwarzgeld</span>
+          <span id="hud-dirty" class="stat-val mono text-red">0 €</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Heat / Fahndung</span>
+          <span id="hud-heat" class="stat-val mono">0%</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Security</span>
+          <span id="hud-sec" class="stat-val mono">Lv. 1</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-reset-demo" class="btn btn-ghost btn-sm hidden" title="Demo-Lobby zurücksetzen">Demo Reset</button>
+        <button id="btn-logout" class="btn btn-ghost btn-sm">Abmelden</button>
+      </div>
+    </header>
+
+    <div id="monopoly-banner" class="monopoly-banner hidden"></div>
+
+    <div class="workspace">
+      <main class="main-panel">
+        <nav class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="crime">Verbrechen &amp; Heists</button>
+          <button class="tab-btn" data-tab="economy">Wirtschaft &amp; Markt</button>
+          <button class="tab-btn" data-tab="stocks">Aktien &amp; Monopol</button>
+          <button class="tab-btn" data-tab="pvp">PvP &amp; Unterwelt</button>
+          <button class="tab-btn" data-tab="casino">Social Casino</button>
+        </nav>
+
+        <div id="toast-area" class="toast-area"></div>
+
+        <!-- TAB 1: CRIME -->
+        <section id="tab-crime" class="tab-content active">
+          <div class="section-head">
+            <h2>Verbrechen &amp; Skill-Minigames</h2>
+            <p>Kein Energie-Limit: Spiele jederzeit! Achte aber auf dein Fahndungslevel (Heat) – ab 80% droht eine Razzia.</p>
+          </div>
+
+          <div id="minigame-stage" class="minigame-stage hidden"></div>
+
+          <div class="card-grid">
+            <article class="game-card">
+              <div class="card-top">
+                <h3>Terminal-Hack</h3>
+                <span class="tag tag-green">Jederzeit</span>
+              </div>
+              <p>Knacke die Firewall in 3 Stufen. Mit einem <strong>Hacking-Kit</strong> im Inventar wird das Ziel-Feld größer und die Beute 2,5× höher.</p>
+              <div class="card-meta mono">Beute: 450 € – 1.800 € Schwarzgeld · +8% Heat</div>
+              <button id="btn-start-hack" class="btn btn-primary">Hack starten</button>
+            </article>
+
+            <article class="game-card">
+              <div class="card-top">
+                <h3>Tresor-Knacken</h3>
+                <span class="tag tag-gold">Skill</span>
+              </div>
+              <p>Stoppe den Zeiger 3× genau im goldenen Sektor. Ein <strong>Tresor-Bohrer</strong> erhöht deine Toleranz und die Beute deutlich.</p>
+              <div class="card-meta mono">Beute: 700 € – 2.600 € Schwarzgeld · +12% Heat</div>
+              <button id="btn-start-safe" class="btn btn-primary">Tresor knacken</button>
+            </article>
+
+            <article class="game-card">
+              <div class="card-top">
+                <h3>Heist: Krypto-Börse</h3>
+                <span class="tag tag-red">1× Hack-Kit + 1× Fluchtauto</span>
+              </div>
+              <p>Großer Coup gegen eine digitale Börse. Benötigt Ausrüstung von deinen Mitschülern (Marktplatz)!</p>
+              <div class="card-meta mono">Beute: ~6.500 € Schwarzgeld · +22% Heat</div>
+              <button id="btn-heist-crypto" class="btn btn-danger">Krypto-Heist starten</button>
+            </article>
+
+            <article class="game-card">
+              <div class="card-top">
+                <h3>Heist: Zentralbank</h3>
+                <span class="tag tag-red">1× Bohrer + 1× Fluchtauto</span>
+              </div>
+              <p>Der ultimative Überfall. Hohes Risiko, gigantische Beute – danach unbedingt Geld waschen!</p>
+              <div class="card-meta mono">Beute: ~12.000 € Schwarzgeld · +30% Heat</div>
+              <button id="btn-heist-bank" class="btn btn-danger">Zentralbank überfallen</button>
+            </article>
+          </div>
+
+          <div class="sub-panel">
+            <div>
+              <strong>Untertauchen &amp; Spuren verwischen</strong>
+              <p class="muted">Senkt dein Heat-Level sofort um 25% (kostet 600 € Bank- oder Bargeld).</p>
+            </div>
+            <button id="btn-cool-heat" class="btn btn-ghost">Untertauchen (-25% Heat / 600 €)</button>
+          </div>
+        </section>
+
+        <!-- TAB 2: ECONOMY -->
+        <section id="tab-economy" class="tab-content">
+          <div class="section-head">
+            <h2>Produktion, Marktplatz &amp; Geldwäsche</h2>
+            <p>Jeder Spieler produziert seine Spezialisierung 3× schneller. Handelt untereinander, um Heists &amp; Security zu finanzieren!</p>
+          </div>
+
+          <div class="two-col">
+            <div class="panel-box">
+              <h3>Werkbank &amp; Produktion</h3>
+              <div id="craft-status" class="craft-status hidden">
+                <span id="craft-label">Produziere...</span>
+                <div class="progress-bar"><div id="craft-progress" class="progress-fill"></div></div>
+              </div>
+              <div id="craft-list" class="stack-list"></div>
+            </div>
+
+            <div class="panel-box">
+              <h3>Bank &amp; Geldwäsche</h3>
+              <div class="bank-actions">
+                <div class="action-row">
+                  <span>Bargeld sicher auf die Bank einzahlen (schützt vor Überfällen):</span>
+                  <button id="btn-deposit-all" class="btn btn-primary btn-sm">Alles einzahlen</button>
+                </div>
+                <div class="action-row">
+                  <span>Schwarzgeld waschen (Gebühr: <strong id="launder-fee-label">18%</strong>):</span>
+                  <button id="btn-launder-all" class="btn btn-gold btn-sm">Schwarzgeld waschen</button>
+                </div>
+              </div>
+
+              <h3 class="mt-lg">Immobilien (Passives Einkommen + Auto-Wäsche)</h3>
+              <div id="property-list" class="stack-list"></div>
+            </div>
+          </div>
+
+          <div class="panel-box mt-lg">
+            <div class="market-head">
+              <h3>Spieler-Marktplatz (Direkthandel)</h3>
+              <form id="sell-item-form" class="inline-form">
+                <select id="sell-item-key">
+                  <option value="hackKit">Hacking-Kit</option>
+                  <option value="drill">Tresor-Bohrer</option>
+                  <option value="securityModule">Security-Modul</option>
+                  <option value="getawayCar">Fluchtauto</option>
+                </select>
+                <input id="sell-item-price" type="number" min="100" step="50" value="1000" placeholder="Preis €" required />
+                <button type="submit" class="btn btn-primary btn-sm">1× anbieten</button>
+              </form>
+            </div>
+            <div id="market-list" class="market-list"></div>
+          </div>
+        </section>
+
+        <!-- TAB 3: STOCKS -->
+        <section id="tab-stocks" class="tab-content">
+          <div class="section-head">
+            <h2>Klassen-Börse &amp; Monopol</h2>
+            <p>Jeder Mitschüler ist eine Aktie (100 Anteile). Halte &gt;50% an jemandem, um Dividenden zu kassieren. Kontrollierst du alle, gewinnst du das Monopol!</p>
+          </div>
+          <div id="stocks-list" class="stocks-list"></div>
+        </section>
+
+        <!-- TAB 4: PVP -->
+        <section id="tab-pvp" class="tab-content">
+          <div class="section-head">
+            <h2>PvP, Überfälle &amp; Kopfgelder</h2>
+            <p>Nur <strong>ungesichertes Bargeld &amp; Schwarzgeld</strong> kann geraubt werden. Bankguthaben &amp; Aktien sind sicher – außer du wirst an der Börse übernommen!</p>
+          </div>
+          <div id="pvp-list" class="pvp-list"></div>
+        </section>
+
+        <!-- TAB 5: CASINO -->
+        <section id="tab-casino" class="tab-content">
+          <div class="section-head">
+            <h2>Social Casino</h2>
+            <p>Setze sauberes Geld (Bargeld/Bank) ein. Hohes Risiko, sofortige Auszahlung.</p>
+          </div>
+
+          <div class="two-col">
+            <div class="panel-box casino-box">
+              <h3>Live Crash-Game</h3>
+              <div id="crash-display" class="crash-display mono">1.00x</div>
+              <div id="crash-status" class="muted">Setze einen Einsatz und steige rechtzeitig aus!</div>
+              <div class="casino-controls">
+                <input id="crash-bet" type="number" min="50" step="50" value="500" />
+                <button id="btn-crash-start" class="btn btn-primary">Einsatz setzen</button>
+                <button id="btn-crash-cashout" class="btn btn-gold hidden">Auszahlen!</button>
+              </div>
+            </div>
+
+            <div class="panel-box casino-box">
+              <h3>High-Stakes Würfelduell (2× oder Nichts)</h3>
+              <p class="muted">Würfle höher als die Bank (52% Hauschance für Bank, 48% für dich). Bei Gewinn: doppelter Einsatz!</p>
+              <div id="dice-result" class="dice-result mono">—</div>
+              <div class="casino-controls">
+                <input id="dice-bet" type="number" min="50" step="50" value="300" />
+                <button id="btn-dice-roll" class="btn btn-danger">Würfeln</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- RIGHT SIDEBAR: LEADERBOARD & LIVE FEED -->
+      <aside class="sidebar">
+        <div class="sidebar-box">
+          <h3>Klassen-Ranking (Gesamtvermögen)</h3>
+          <div id="leaderboard-list" class="leaderboard-list"></div>
+        </div>
+
+        <div class="sidebar-box">
+          <h3>Dein Inventar</h3>
+          <div id="inventory-list" class="inventory-list"></div>
+        </div>
+
+        <div class="sidebar-box feed-box">
+          <h3>Live-Ticker</h3>
+          <div id="events-feed" class="events-feed"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

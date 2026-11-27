@@ -1,0 +1,902 @@
+import {
+  initService,
+  registerWithPassword,
+  loginWithPassword,
+  logoutUser,
+  joinLobby,
+  updatePlayer,
+  addEvent,
+  createMarketListing,
+  removeMarketListing,
+  resetDemoState,
+  getMode,
+  getUid
+} from "./firebase-service.js";
+import { startHackMinigame, startSafeMinigame, runCrashRound } from "./minigames.js";
+
+const ROLES = {
+  hacker: { label: "Tech & Hacker", bonusItem: "hackKit" },
+  engineer: { label: "Werkstatt & Tresor", bonusItem: "drill" },
+  financier: { label: "Finanz & Immobilien", bonusItem: null },
+  smuggler: { label: "Schmuggler & Logistik", bonusItem: "getawayCar" }
+};
+
+const ITEMS = {
+  hackKit: { name: "Hacking-Kit", baseCost: 350, desc: "Verbessert Terminal-Hack & nötig für Krypto-Heist", craftRole: "hacker" },
+  drill: { name: "Tresor-Bohrer", baseCost: 450, desc: "Verbessert Tresor-Knacken & nötig für Bank-Heist", craftRole: "engineer" },
+  securityModule: { name: "Security-Modul", baseCost: 600, desc: "Erhöht deine Security um +1 gegen PvP-Überfälle", craftRole: "engineer" },
+  getawayCar: { name: "Fluchtauto", baseCost: 750, desc: "Nötig für große Heists & senkt Heat", craftRole: "smuggler" }
+};
+
+const PROPERTIES = {
+  laundromat: { name: "Münz-Wäscherei", cost: 4500, income: 180, launderPerTick: 450 },
+  club: { name: "Underground-Club", cost: 16000, income: 620, launderPerTick: 1600 },
+  tower: { name: "Syndikat-Tower", cost: 55000, income: 2100, launderPerTick: 5000 }
+};
+
+let state = {
+  uid: null,
+  lobbyCode: "KLA7",
+  players: {},
+  market: [],
+  events: [],
+  crafting: false,
+  activeCrash: null,
+  crashBet: 0
+};
+
+function fmt(num) {
+  return `${Math.round(num).toLocaleString("de-DE")} €`;
+}
+
+function getMe() {
+  return state.players[state.uid] || null;
+}
+
+function calcNetWorth(p) {
+  if (!p) return 0;
+  let stockVal = 0;
+  for (const [targetUid, count] of Object.entries(p.sharesOwned || {})) {
+    const target = state.players[targetUid];
+    if (target && targetUid !== p.uid) {
+      stockVal += count * (target.stockPrice || 100);
+    }
+  }
+  let propVal = 0;
+  for (const [key, count] of Object.entries(p.properties || {})) {
+    propVal += count * (PROPERTIES[key]?.cost || 0) * 0.8;
+  }
+  return Math.round((p.cash || 0) + (p.bank || 0) + (p.dirtyCash || 0) * 0.5 + stockVal + propVal);
+}
+
+function showToast(msg, type = "ok") {
+  const area = document.getElementById("toast-area");
+  const el = document.createElement("div");
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  area.prepend(el);
+  setTimeout(() => el.remove(), 4500);
+}
+
+function spendCleanMoney(me, amount) {
+  const totalClean = (me.cash || 0) + (me.bank || 0);
+  if (totalClean < amount) return null;
+  let cash = me.cash || 0;
+  let bank = me.bank || 0;
+  if (cash >= amount) {
+    cash -= amount;
+  } else {
+    const rem = amount - cash;
+    cash = 0;
+    bank -= rem;
+  }
+  return { cash, bank };
+}
+
+async function applyHeat(me, rawHeat) {
+  const mult = me.role === "smuggler" ? 0.75 : 1;
+  let newHeat = Math.min(100, Math.round((me.heat || 0) + rawHeat * mult));
+  if (newHeat >= 85 && Math.random() < 0.55) {
+    // Razzia!
+    const lostDirty = Math.round((me.dirtyCash || 0) * 0.6);
+    const fine = Math.min(me.cash || 0, 1200);
+    await updatePlayer(me.uid, {
+      dirtyCash: Math.max(0, (me.dirtyCash || 0) - lostDirty),
+      cash: Math.max(0, (me.cash || 0) - fine),
+      heat: 25
+    });
+    showToast(`RAZZIA! Polizei hat ${fmt(lostDirty)} Schwarzgeld & ${fmt(fine)} Bargeld beschlagnahmt!`, "err");
+    await addEvent(`${me.name} wurde bei einer Razzia erwischt (-${fmt(lostDirty + fine)})!`, "crime");
+    return;
+  }
+  await updatePlayer(me.uid, { heat: newHeat });
+}
+
+// ---------------- INIT & LOBBY ----------------
+async function boot() {
+  const banner = document.getElementById("mode-banner");
+  const res = await initService();
+  state.uid = res.uid;
+
+  if (res.mode === "firebase") {
+    banner.innerHTML = `<strong class="text-green">Firebase Live-Modus aktiv:</strong> Echtzeit-Multiplayer über Firestore verbunden.`;
+  } else {
+    banner.innerHTML = `<strong class="text-gold">Klassen-Demo-Modus aktiv:</strong> Läuft lokal mit 4 simulierten Mitschülern. (Für echtes Online-Spiel trage deine Firebase-Daten in <code>firebase-config.js</code> ein.)`;
+  }
+
+  setupTabs();
+  setupActions();
+
+  const authErrorEl = document.getElementById("auth-error");
+  const submitBtn = document.getElementById("auth-submit-btn");
+  const roleSection = document.getElementById("role-section");
+
+  document.querySelectorAll('input[name="auth-mode"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      const isLogin = radio.value === "login" && radio.checked;
+      roleSection.classList.toggle("hidden", isLogin);
+      submitBtn.textContent = isLogin ? "Einloggen & Lobby betreten" : "Registrieren & bei 0 € starten";
+      authErrorEl.classList.add("hidden");
+    });
+  });
+
+  document.getElementById("btn-logout").addEventListener("click", async () => {
+    await logoutUser();
+    location.reload();
+  });
+
+  document.getElementById("join-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    authErrorEl.classList.add("hidden");
+
+    const authMode = document.querySelector('input[name="auth-mode"]:checked').value;
+    const email = document.getElementById("auth-email").value.trim();
+    const password = document.getElementById("auth-password").value;
+    const name = document.getElementById("player-name").value.trim() || "Spieler";
+    const code = document.getElementById("lobby-code").value.trim().toUpperCase() || "KLA7";
+    const role = document.querySelector('input[name="role"]:checked').value;
+
+    try {
+      if (authMode === "register") {
+        state.uid = await registerWithPassword(email, password);
+      } else {
+        state.uid = await loginWithPassword(email, password);
+      }
+    } catch (err) {
+      let msg = "Anmeldung fehlgeschlagen: " + (err.message || err.code);
+      if (err.code === "auth/email-already-in-use") msg = "Diese E-Mail ist bereits registriert. Bitte wähle 'Einloggen'.";
+      if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password") msg = "E-Mail oder Passwort ist falsch.";
+      if (err.code === "auth/weak-password") msg = "Das Passwort muss mindestens 6 Zeichen lang sein.";
+      if (err.code === "auth/invalid-email") msg = "Bitte gib eine gültige E-Mail-Adresse ein.";
+      authErrorEl.textContent = msg;
+      authErrorEl.classList.remove("hidden");
+      return;
+    }
+
+    state.lobbyCode = code;
+    await joinLobby({
+      lobbyCode: code,
+      playerName: name,
+      role,
+      callbacks: {
+        onPlayers: (players) => {
+          state.players = players;
+          renderAll();
+        },
+        onMarket: (market) => {
+          state.market = market;
+          renderMarket();
+        },
+        onEvents: (events) => {
+          state.events = events;
+          renderEvents();
+        }
+      }
+    });
+
+    document.getElementById("lobby-screen").classList.add("hidden");
+    document.getElementById("game-shell").classList.remove("hidden");
+    if (getMode() === "demo") {
+      document.getElementById("btn-reset-demo").classList.remove("hidden");
+    }
+    startPassiveLoop();
+  });
+}
+
+function setupTabs() {
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".tab-content").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+    });
+  });
+}
+
+function startPassiveLoop() {
+  setInterval(async () => {
+    const me = getMe();
+    if (!me) return;
+
+    let dirty = me.dirtyCash || 0;
+    let bank = me.bank || 0;
+    let passiveIncome = 0;
+    let laundered = 0;
+
+    for (const [propKey, count] of Object.entries(me.properties || {})) {
+      if (!count) continue;
+      const def = PROPERTIES[propKey];
+      const incomeMult = me.role === "financier" ? 1.25 : 1;
+      passiveIncome += count * def.income * incomeMult;
+      const canLaunder = Math.min(dirty, count * def.launderPerTick);
+      dirty -= canLaunder;
+      laundered += canLaunder;
+    }
+
+    const totalCleanGain = Math.round(passiveIncome + laundered);
+    const heat = Math.max(0, (me.heat || 0) - 1);
+
+    // Recalculate own stock price based on net worth
+    const nw = calcNetWorth(me);
+    const targetPrice = Math.max(40, Math.round(80 + nw / 220));
+    const nextPrice = Math.round((me.stockPrice || 100) * 0.7 + targetPrice * 0.3);
+
+    if (totalCleanGain > 0 || heat !== me.heat || nextPrice !== me.stockPrice) {
+      await updatePlayer(me.uid, {
+        bank: bank + totalCleanGain,
+        dirtyCash: dirty,
+        heat,
+        stockPrice: nextPrice,
+        totalEarned: (me.totalEarned || 0) + totalCleanGain
+      });
+    }
+  }, 5000);
+}
+
+// ---------------- ACTIONS ----------------
+function setupActions() {
+  document.getElementById("btn-reset-demo").addEventListener("click", () => {
+    resetDemoState();
+    showToast("Demo-Lobby zurückgesetzt!", "warn");
+  });
+
+  // Minigame 1: Hack
+  document.getElementById("btn-start-hack").addEventListener("click", () => {
+    const me = getMe();
+    if (!me) return;
+    const stage = document.getElementById("minigame-stage");
+    stage.classList.remove("hidden");
+    const hasHackKit = (me.inventory?.hackKit || 0) > 0;
+
+    startHackMinigame({
+      container: stage,
+      hasHackKit,
+      onComplete: async (res) => {
+        stage.classList.add("hidden");
+        if (res.cancelled) return;
+        const latest = getMe();
+        if (res.success) {
+          const base = 550 + Math.floor(Math.random() * 550);
+          const payout = Math.round(hasHackKit ? base * 2.2 : base);
+          await updatePlayer(latest.uid, {
+            dirtyCash: (latest.dirtyCash || 0) + payout,
+            totalEarned: (latest.totalEarned || 0) + payout
+          });
+          await applyHeat(latest, 8);
+          showToast(`Hack erfolgreich! +${fmt(payout)} Schwarzgeld erbeutet.`, "ok");
+          await addEvent(`${latest.name} hat ein Firmen-Terminal gehackt (+${fmt(payout)}).`, "crime");
+        } else {
+          await applyHeat(latest, 10);
+          showToast(`Firewall ausgelöst! Kein Geld, aber +10% Heat.`, "err");
+        }
+      }
+    });
+  });
+
+  // Minigame 2: Safe
+  document.getElementById("btn-start-safe").addEventListener("click", () => {
+    const me = getMe();
+    if (!me) return;
+    const stage = document.getElementById("minigame-stage");
+    stage.classList.remove("hidden");
+    const hasDrill = (me.inventory?.drill || 0) > 0;
+
+    startSafeMinigame({
+      container: stage,
+      hasDrill,
+      onComplete: async (res) => {
+        stage.classList.add("hidden");
+        if (res.cancelled) return;
+        const latest = getMe();
+        if (res.success) {
+          const base = 800 + Math.floor(Math.random() * 750);
+          const payout = Math.round(hasDrill ? base * 2.1 : base);
+          await updatePlayer(latest.uid, {
+            dirtyCash: (latest.dirtyCash || 0) + payout,
+            totalEarned: (latest.totalEarned || 0) + payout
+          });
+          await applyHeat(latest, 12);
+          showToast(`Tresor geknackt! +${fmt(payout)} Schwarzgeld.`, "ok");
+          await addEvent(`${latest.name} hat einen Tresor geknackt (+${fmt(payout)}).`, "crime");
+        } else {
+          await applyHeat(latest, 12);
+          showToast(`Alarm ausgelöst! Tresor blieb zu (+12% Heat).`, "err");
+        }
+      }
+    });
+  });
+
+  // Heist: Crypto
+  document.getElementById("btn-heist-crypto").addEventListener("click", async () => {
+    const me = getMe();
+    if (!me) return;
+    const inv = { ...(me.inventory || {}) };
+    if ((inv.hackKit || 0) < 1 || (inv.getawayCar || 0) < 1) {
+      showToast("Du brauchst 1× Hacking-Kit und 1× Fluchtauto (kaufe sie auf dem Marktplatz)!", "err");
+      return;
+    }
+    inv.hackKit -= 1;
+    inv.getawayCar -= 1;
+    const payout = 5500 + Math.floor(Math.random() * 2500);
+    await updatePlayer(me.uid, {
+      inventory: inv,
+      dirtyCash: (me.dirtyCash || 0) + payout,
+      totalEarned: (me.totalEarned || 0) + payout
+    });
+    await applyHeat(getMe(), 20);
+    showToast(`Krypto-Börsen-Heist gelungen! +${fmt(payout)} Schwarzgeld!`, "ok");
+    await addEvent(`${me.name} hat eine Krypto-Börse ausgeraubt (+${fmt(payout)})!`, "crime");
+  });
+
+  // Heist: Central Bank
+  document.getElementById("btn-heist-bank").addEventListener("click", async () => {
+    const me = getMe();
+    if (!me) return;
+    const inv = { ...(me.inventory || {}) };
+    if ((inv.drill || 0) < 1 || (inv.getawayCar || 0) < 1) {
+      showToast("Du brauchst 1× Tresor-Bohrer und 1× Fluchtauto!", "err");
+      return;
+    }
+    inv.drill -= 1;
+    inv.getawayCar -= 1;
+    const payout = 10500 + Math.floor(Math.random() * 4000);
+    await updatePlayer(me.uid, {
+      inventory: inv,
+      dirtyCash: (me.dirtyCash || 0) + payout,
+      totalEarned: (me.totalEarned || 0) + payout
+    });
+    await applyHeat(getMe(), 28);
+    showToast(`ZENTRALBANK GEKNACKT! +${fmt(payout)} Schwarzgeld!`, "ok");
+    await addEvent(`GROSSCOUP: ${me.name} hat die Zentralbank überfallen (+${fmt(payout)})!`, "crime");
+  });
+
+  // Cool Heat
+  document.getElementById("btn-cool-heat").addEventListener("click", async () => {
+    const me = getMe();
+    const spent = spendCleanMoney(me, 600);
+    if (!spent) {
+      showToast("Nicht genug sauberes Geld (600 € benötigt).", "err");
+      return;
+    }
+    await updatePlayer(me.uid, {
+      ...spent,
+      heat: Math.max(0, (me.heat || 0) - 25)
+    });
+    showToast("Untergetaucht! Heat um 25% gesenkt.", "ok");
+  });
+
+  // Deposit All
+  document.getElementById("btn-deposit-all").addEventListener("click", async () => {
+    const me = getMe();
+    if (!me || (me.cash || 0) <= 0) {
+      showToast("Kein Bargeld zum Einzahlen.", "warn");
+      return;
+    }
+    const amt = me.cash;
+    await updatePlayer(me.uid, { cash: 0, bank: (me.bank || 0) + amt });
+    showToast(`${fmt(amt)} sicher auf die Bank eingezahlt.`, "ok");
+  });
+
+  // Launder All
+  document.getElementById("btn-launder-all").addEventListener("click", async () => {
+    const me = getMe();
+    if (!me || (me.dirtyCash || 0) <= 0) {
+      showToast("Kein Schwarzgeld zum Waschen.", "warn");
+      return;
+    }
+    const feeRate = me.role === "financier" ? 0.05 : 0.18;
+    const clean = Math.round(me.dirtyCash * (1 - feeRate));
+    await updatePlayer(me.uid, {
+      dirtyCash: 0,
+      bank: (me.bank || 0) + clean
+    });
+    showToast(`${fmt(me.dirtyCash)} gewaschen → +${fmt(clean)} auf der Bank!`, "ok");
+  });
+
+  // Sell on Market
+  document.getElementById("sell-item-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const me = getMe();
+    const itemKey = document.getElementById("sell-item-key").value;
+    const price = parseInt(document.getElementById("sell-item-price").value, 10);
+    if (!me || (me.inventory?.[itemKey] || 0) < 1) {
+      showToast("Du besitzt dieses Item nicht!", "err");
+      return;
+    }
+    const inv = { ...me.inventory, [itemKey]: me.inventory[itemKey] - 1 };
+    await updatePlayer(me.uid, { inventory: inv });
+    await createMarketListing({
+      sellerUid: me.uid,
+      sellerName: me.name,
+      itemKey,
+      quantity: 1,
+      unitPrice: price
+    });
+    showToast(`1× ${ITEMS[itemKey].name} für ${fmt(price)} auf dem Marktplatz angeboten.`, "ok");
+  });
+
+  // Casino: Crash
+  const crashBtn = document.getElementById("btn-crash-start");
+  const cashoutBtn = document.getElementById("btn-crash-cashout");
+  const crashDisplay = document.getElementById("crash-display");
+  const crashStatus = document.getElementById("crash-status");
+
+  crashBtn.addEventListener("click", async () => {
+    const me = getMe();
+    const bet = parseInt(document.getElementById("crash-bet").value, 10);
+    if (!bet || bet < 50) return;
+    const spent = spendCleanMoney(me, bet);
+    if (!spent) {
+      showToast("Nicht genug sauberes Geld für diesen Einsatz!", "err");
+      return;
+    }
+    await updatePlayer(me.uid, spent);
+    state.crashBet = bet;
+    crashBtn.classList.add("hidden");
+    cashoutBtn.classList.remove("hidden");
+    crashDisplay.className = "crash-display mono text-green";
+    crashStatus.textContent = "Läuft... Klicke rechtzeitig auf Auszahlen!";
+
+    state.activeCrash = runCrashRound({
+      onTick: (mult) => {
+        crashDisplay.textContent = `${mult.toFixed(2)}x`;
+      },
+      onCrash: (at) => {
+        crashDisplay.textContent = `CRASH @ ${at.toFixed(2)}x`;
+        crashDisplay.className = "crash-display mono text-red";
+        crashStatus.textContent = `Verloren! Einsatz (${fmt(state.crashBet)}) weg.`;
+        crashBtn.classList.remove("hidden");
+        cashoutBtn.classList.add("hidden");
+        state.activeCrash = null;
+      }
+    });
+  });
+
+  cashoutBtn.addEventListener("click", async () => {
+    if (!state.activeCrash) return;
+    const mult = state.activeCrash.stop();
+    state.activeCrash = null;
+    crashBtn.classList.remove("hidden");
+    cashoutBtn.classList.add("hidden");
+    if (mult) {
+      const win = Math.round(state.crashBet * mult);
+      const me = getMe();
+      await updatePlayer(me.uid, {
+        bank: (me.bank || 0) + win,
+        totalEarned: (me.totalEarned || 0) + win
+      });
+      crashDisplay.className = "crash-display mono text-gold";
+      crashStatus.textContent = `Ausgezahlt bei ${mult.toFixed(2)}x → +${fmt(win)}!`;
+      showToast(`Casino-Gewinn: +${fmt(win)}!`, "ok");
+    }
+  });
+
+  // Casino: Dice
+  document.getElementById("btn-dice-roll").addEventListener("click", async () => {
+    const me = getMe();
+    const bet = parseInt(document.getElementById("dice-bet").value, 10);
+    if (!bet || bet < 50) return;
+    const spent = spendCleanMoney(me, bet);
+    if (!spent) {
+      showToast("Nicht genug sauberes Geld!", "err");
+      return;
+    }
+    const won = Math.random() < 0.48;
+    const resultEl = document.getElementById("dice-result");
+    if (won) {
+      const payout = bet * 2;
+      await updatePlayer(me.uid, {
+        ...spent,
+        bank: spent.bank + payout,
+        totalEarned: (me.totalEarned || 0) + bet
+      });
+      resultEl.textContent = `GEWONNEN (+${fmt(payout)})`;
+      resultEl.className = "dice-result mono text-green";
+    } else {
+      await updatePlayer(me.uid, spent);
+      resultEl.textContent = `VERLOREN (-${fmt(bet)})`;
+      resultEl.className = "dice-result mono text-red";
+    }
+  });
+}
+
+// ---------------- RENDERING ----------------
+function renderAll() {
+  const me = getMe();
+  if (!me) return;
+
+  document.getElementById("hud-lobby").textContent = state.lobbyCode;
+  document.getElementById("hud-mode-tag").textContent = getMode().toUpperCase();
+  document.getElementById("hud-role-tag").textContent = ROLES[me.role]?.label || me.role;
+  document.getElementById("hud-cash").textContent = fmt(me.cash || 0);
+  document.getElementById("hud-bank").textContent = fmt(me.bank || 0);
+  document.getElementById("hud-dirty").textContent = fmt(me.dirtyCash || 0);
+  document.getElementById("hud-heat").textContent = `${me.heat || 0}%`;
+  document.getElementById("hud-sec").textContent = `Lv. ${me.security || 1}`;
+  document.getElementById("launder-fee-label").textContent = me.role === "financier" ? "5% (Finanz-Bonus)" : "18%";
+
+  renderCraftList(me);
+  renderProperties(me);
+  renderStocks(me);
+  renderPvP(me);
+  renderLeaderboard(me);
+  renderInventory(me);
+  checkMonopoly(me);
+}
+
+function renderCraftList(me) {
+  const list = document.getElementById("craft-list");
+  list.innerHTML = "";
+  const isSabotaged = (me.sabotagedUntil || 0) > Date.now();
+
+  for (const [key, item] of Object.entries(ITEMS)) {
+    const isSpec = item.craftRole === me.role || (me.role === "engineer" && key === "securityModule");
+    const durationMs = isSpec ? 3500 : 10000;
+    const cost = isSpec ? Math.round(item.baseCost * 0.7) : item.baseCost;
+
+    const row = document.createElement("div");
+    row.className = "row-item";
+    row.innerHTML = `
+      <div class="row-info">
+        <strong>${item.name} ${isSpec ? '<span class="tag tag-gold">3× Bonus</span>' : ""}</strong>
+        <span>${item.desc} · Kosten: ${fmt(cost)} · ${(durationMs / 1000).toFixed(1)}s</span>
+      </div>
+      <button class="btn btn-primary btn-sm" ${state.crafting || isSabotaged ? "disabled" : ""}>
+        ${isSabotaged ? "Sabotiert!" : "Bauen"}
+      </button>
+    `;
+
+    row.querySelector("button").addEventListener("click", () => startCrafting(key, item, cost, durationMs));
+    list.appendChild(row);
+  }
+}
+
+async function startCrafting(key, item, cost, durationMs) {
+  const me = getMe();
+  if (state.crafting) return;
+  const spent = spendCleanMoney(me, cost);
+  if (!spent) {
+    showToast(`Nicht genug sauberes Geld (${fmt(cost)} nötig).`, "err");
+    return;
+  }
+  state.crafting = true;
+  await updatePlayer(me.uid, spent);
+  renderCraftList(getMe());
+
+  const statusEl = document.getElementById("craft-status");
+  const labelEl = document.getElementById("craft-label");
+  const progEl = document.getElementById("craft-progress");
+  statusEl.classList.remove("hidden");
+  labelEl.textContent = `Produziere ${item.name}...`;
+
+  const start = performance.now();
+  const timer = setInterval(async () => {
+    const pct = Math.min(100, ((performance.now() - start) / durationMs) * 100);
+    progEl.style.width = `${pct}%`;
+    if (pct >= 100) {
+      clearInterval(timer);
+      statusEl.classList.add("hidden");
+      state.crafting = false;
+      const latest = getMe();
+      if (key === "securityModule") {
+        // Can either keep in inventory or auto-apply? Let's put in inventory and also allow selling or equipping
+        const inv = { ...(latest.inventory || {}), [key]: (latest.inventory?.[key] || 0) + 1 };
+        await updatePlayer(latest.uid, {
+          inventory: inv,
+          security: (latest.security || 1) + 1
+        });
+        showToast(`${item.name} gebaut! Security +1 & im Inventar.`, "ok");
+      } else {
+        const inv = { ...(latest.inventory || {}), [key]: (latest.inventory?.[key] || 0) + 1 };
+        await updatePlayer(latest.uid, { inventory: inv });
+        showToast(`${item.name} fertiggestellt!`, "ok");
+      }
+      renderAll();
+    }
+  }, 80);
+}
+
+function renderProperties(me) {
+  const list = document.getElementById("property-list");
+  list.innerHTML = "";
+  for (const [key, prop] of Object.entries(PROPERTIES)) {
+    const owned = me.properties?.[key] || 0;
+    const row = document.createElement("div");
+    row.className = "row-item";
+    row.innerHTML = `
+      <div class="row-info">
+        <strong>${prop.name} (${owned}×)</strong>
+        <span>+${fmt(prop.income)}/Tick · Wäscht ${fmt(prop.launderPerTick)}/Tick · Preis: ${fmt(prop.cost)}</span>
+      </div>
+      <button class="btn btn-gold btn-sm">Kaufen</button>
+    `;
+    row.querySelector("button").addEventListener("click", async () => {
+      const latest = getMe();
+      const spent = spendCleanMoney(latest, prop.cost);
+      if (!spent) {
+        showToast(`Nicht genug sauberes Geld (${fmt(prop.cost)}).`, "err");
+        return;
+      }
+      const props = { ...(latest.properties || {}), [key]: (latest.properties?.[key] || 0) + 1 };
+      await updatePlayer(latest.uid, { ...spent, properties: props });
+      showToast(`${prop.name} gekauft!`, "ok");
+      await addEvent(`${latest.name} hat eine Immobilie (${prop.name}) gekauft.`, "economy");
+    });
+    list.appendChild(row);
+  }
+}
+
+function renderMarket() {
+  const list = document.getElementById("market-list");
+  const me = getMe();
+  if (!list || !me) return;
+  list.innerHTML = "";
+
+  if (state.market.length === 0) {
+    list.innerHTML = `<p class="muted">Aktuell keine Angebote auf dem Marktplatz.</p>`;
+    return;
+  }
+
+  for (const m of state.market) {
+    const item = ITEMS[m.itemKey];
+    if (!item) continue;
+    const isMine = m.sellerUid === me.uid;
+    const row = document.createElement("div");
+    row.className = "row-item";
+    row.innerHTML = `
+      <div class="row-info">
+        <strong>${m.quantity}× ${item.name} — ${fmt(m.unitPrice)}</strong>
+        <span>Verkäufer: ${m.sellerName}</span>
+      </div>
+      <button class="btn ${isMine ? "btn-ghost" : "btn-primary"} btn-sm">${isMine ? "Zurückziehen" : "Kaufen"}</button>
+    `;
+
+    row.querySelector("button").addEventListener("click", async () => {
+      const latest = getMe();
+      if (isMine) {
+        const inv = { ...(latest.inventory || {}), [m.itemKey]: (latest.inventory?.[m.itemKey] || 0) + m.quantity };
+        await updatePlayer(latest.uid, { inventory: inv });
+        await removeMarketListing(m.id);
+        showToast("Angebot zurückgezogen.", "warn");
+        return;
+      }
+      const spent = spendCleanMoney(latest, m.unitPrice);
+      if (!spent) {
+        showToast("Nicht genug sauberes Geld!", "err");
+        return;
+      }
+      const inv = { ...(latest.inventory || {}), [m.itemKey]: (latest.inventory?.[m.itemKey] || 0) + m.quantity };
+      if (m.itemKey === "securityModule") {
+        await updatePlayer(latest.uid, { ...spent, inventory: inv, security: (latest.security || 1) + 1 });
+      } else {
+        await updatePlayer(latest.uid, { ...spent, inventory: inv });
+      }
+
+      const seller = state.players[m.sellerUid];
+      if (seller) {
+        await updatePlayer(seller.uid, { bank: (seller.bank || 0) + m.unitPrice });
+      }
+      await removeMarketListing(m.id);
+      showToast(`${item.name} für ${fmt(m.unitPrice)} gekauft!`, "ok");
+      await addEvent(`${latest.name} kaufte ${item.name} von ${m.sellerName} (${fmt(m.unitPrice)}).`, "economy");
+    });
+
+    list.appendChild(row);
+  }
+}
+
+function renderStocks(me) {
+  const list = document.getElementById("stocks-list");
+  list.innerHTML = "";
+  const all = Object.values(state.players).sort((a, b) => (b.stockPrice || 100) - (a.stockPrice || 100));
+
+  for (const target of all) {
+    const myShares = me.sharesOwned?.[target.uid] || 0;
+    const isMe = target.uid === me.uid;
+    const hasControl = !isMe && myShares > 50;
+
+    const row = document.createElement("div");
+    row.className = "row-item";
+    row.innerHTML = `
+      <div class="row-info">
+        <strong>
+          ${target.name} ${isMe ? "(Du)" : ""}
+          ${hasControl ? '<span class="tag tag-gold">&gt;50% KONTROLLE</span>' : ""}
+        </strong>
+        <span class="mono">Kurs: ${fmt(target.stockPrice || 100)} / Aktie · Deine Anteile: ${myShares}/100</span>
+      </div>
+      <div class="inline-form">
+        <button class="btn btn-primary btn-sm" data-act="buy5">+5 Kaufen</button>
+        <button class="btn btn-ghost btn-sm" data-act="sell5" ${myShares < 5 || isMe ? "disabled" : ""}>-5 Verkaufen</button>
+      </div>
+    `;
+
+    row.querySelector('[data-act="buy5"]').addEventListener("click", async () => {
+      const latest = getMe();
+      const cost = 5 * (target.stockPrice || 100);
+      const spent = spendCleanMoney(latest, cost);
+      if (!spent) {
+        showToast(`Nicht genug sauberes Geld (${fmt(cost)} nötig).`, "err");
+        return;
+      }
+      const owned = { ...(latest.sharesOwned || {}), [target.uid]: (latest.sharesOwned?.[target.uid] || 0) + 5 };
+      await updatePlayer(latest.uid, { ...spent, sharesOwned: owned });
+      await updatePlayer(target.uid, { stockPrice: (target.stockPrice || 100) + 6 });
+      showToast(`5 Aktien von ${target.name} gekauft!`, "ok");
+    });
+
+    row.querySelector('[data-act="sell5"]').addEventListener("click", async () => {
+      const latest = getMe();
+      const cur = latest.sharesOwned?.[target.uid] || 0;
+      if (cur < 5) return;
+      const gain = 5 * (target.stockPrice || 100);
+      const owned = { ...(latest.sharesOwned || {}), [target.uid]: cur - 5 };
+      await updatePlayer(latest.uid, { bank: (latest.bank || 0) + gain, sharesOwned: owned });
+      await updatePlayer(target.uid, { stockPrice: Math.max(25, (target.stockPrice || 100) - 5) });
+      showToast(`5 Aktien von ${target.name} verkauft (+${fmt(gain)}).`, "ok");
+    });
+
+    list.appendChild(row);
+  }
+}
+
+function renderPvP(me) {
+  const list = document.getElementById("pvp-list");
+  list.innerHTML = "";
+  const targets = Object.values(state.players).filter((p) => p.uid !== me.uid);
+
+  for (const t of targets) {
+    const exposed = (t.cash || 0) + (t.dirtyCash || 0);
+    const row = document.createElement("div");
+    row.className = "row-item";
+    row.innerHTML = `
+      <div class="row-info">
+        <strong>${t.name} (Security Lv. ${t.security || 1}) ${t.bounty > 0 ? `<span class="tag tag-red">Kopfgeld: ${fmt(t.bounty)}</span>` : ""}</strong>
+        <span>Ungesichertes Geld: ~${fmt(exposed)} · Bank ist sicher</span>
+      </div>
+      <div class="inline-form">
+        <button class="btn btn-danger btn-sm" data-act="raid">Überfallen</button>
+        <button class="btn btn-ghost btn-sm" data-act="sabotage">Sabotieren (2.500 €)</button>
+        <button class="btn btn-gold btn-sm" data-act="bounty">+500 € Kopfgeld</button>
+      </div>
+    `;
+
+    row.querySelector('[data-act="raid"]').addEventListener("click", async () => {
+      const latest = getMe();
+      const attackPower = 1 + ((latest.inventory?.hackKit || 0) > 0 ? 1 : 0) + ((latest.inventory?.drill || 0) > 0 ? 1 : 0);
+      const chance = Math.max(0.25, Math.min(0.85, 0.55 + (attackPower - (t.security || 1)) * 0.12));
+
+      if (Math.random() < chance) {
+        const stolenCash = Math.round((t.cash || 0) * 0.35);
+        const stolenDirty = Math.round((t.dirtyCash || 0) * 0.35);
+        const bountyGain = t.bounty || 0;
+        const total = stolenCash + stolenDirty + bountyGain;
+
+        await updatePlayer(t.uid, {
+          cash: Math.max(0, (t.cash || 0) - stolenCash),
+          dirtyCash: Math.max(0, (t.dirtyCash || 0) - stolenDirty),
+          bounty: 0
+        });
+        await updatePlayer(latest.uid, {
+          cash: (latest.cash || 0) + stolenCash + bountyGain,
+          dirtyCash: (latest.dirtyCash || 0) + stolenDirty,
+          totalEarned: (latest.totalEarned || 0) + total
+        });
+        await applyHeat(getMe(), 15);
+        showToast(`Überfall auf ${t.name} erfolgreich! +${fmt(total)} erbeutet!`, "ok");
+        await addEvent(`${latest.name} hat ${t.name} überfallen und ${fmt(total)} gestohlen!`, "pvp");
+      } else {
+        const penalty = Math.min(latest.cash || 0, 750);
+        await updatePlayer(latest.uid, { cash: Math.max(0, (latest.cash || 0) - penalty) });
+        await applyHeat(getMe(), 14);
+        showToast(`Überfall abgewehrt! Security von ${t.name} war zu stark (-${fmt(penalty)}).`, "err");
+      }
+    });
+
+    row.querySelector('[data-act="sabotage"]').addEventListener("click", async () => {
+      const latest = getMe();
+      const spent = spendCleanMoney(latest, 2500);
+      if (!spent) {
+        showToast("2.500 € sauberes Geld benötigt!", "err");
+        return;
+      }
+      await updatePlayer(latest.uid, spent);
+      await updatePlayer(t.uid, { sabotagedUntil: Date.now() + 45000 });
+      showToast(`${t.name} für 45 Sekunden sabotiert!`, "warn");
+      await addEvent(`${latest.name} hat die Produktion von ${t.name} sabotiert!`, "pvp");
+    });
+
+    row.querySelector('[data-act="bounty"]').addEventListener("click", async () => {
+      const latest = getMe();
+      const spent = spendCleanMoney(latest, 500);
+      if (!spent) {
+        showToast("500 € benötigt!", "err");
+        return;
+      }
+      await updatePlayer(latest.uid, spent);
+      await updatePlayer(t.uid, { bounty: (t.bounty || 0) + 500 });
+      showToast(`+500 € Kopfgeld auf ${t.name} ausgesetzt!`, "ok");
+      await addEvent(`${latest.name} hat 500 € Kopfgeld auf ${t.name} ausgesetzt.`, "pvp");
+    });
+
+    list.appendChild(row);
+  }
+}
+
+function renderLeaderboard(me) {
+  const list = document.getElementById("leaderboard-list");
+  list.innerHTML = "";
+  const sorted = Object.values(state.players)
+    .map((p) => ({ p, nw: calcNetWorth(p) }))
+    .sort((a, b) => b.nw - a.nw);
+
+  sorted.forEach(({ p, nw }, idx) => {
+    const row = document.createElement("div");
+    row.className = `lb-row ${p.uid === me.uid ? "me" : ""}`;
+    row.innerHTML = `
+      <span>#${idx + 1} ${p.name}</span>
+      <strong class="mono text-gold">${fmt(nw)}</strong>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function renderInventory(me) {
+  const list = document.getElementById("inventory-list");
+  list.innerHTML = "";
+  for (const [key, def] of Object.entries(ITEMS)) {
+    const count = me.inventory?.[key] || 0;
+    const row = document.createElement("div");
+    row.className = "inv-row";
+    row.innerHTML = `<span>${def.name}</span><strong class="mono">${count}×</strong>`;
+    list.appendChild(row);
+  }
+}
+
+function renderEvents() {
+  const feed = document.getElementById("events-feed");
+  if (!feed) return;
+  feed.innerHTML = "";
+  for (const e of state.events) {
+    const el = document.createElement("div");
+    el.className = `evt-item ${e.type || "info"}`;
+    el.textContent = e.text;
+    feed.appendChild(el);
+  }
+}
+
+function checkMonopoly(me) {
+  const others = Object.values(state.players).filter((p) => p.uid !== me.uid);
+  if (others.length === 0) return;
+  const allControlled = others.every((t) => (me.sharesOwned?.[t.uid] || 0) > 50 || calcNetWorth(t) <= 0);
+  const banner = document.getElementById("monopoly-banner");
+  if (allControlled) {
+    banner.textContent = `MONOPOL ERREICHT! Du kontrollierst alle Mitspieler in Lobby ${state.lobbyCode} und regierst die Unterwelt!`;
+    banner.classList.remove("hidden");
+  } else {
+    banner.classList.add("hidden");
+  }
+}
+
+boot();
