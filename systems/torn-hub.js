@@ -19,6 +19,7 @@ import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
 import { renderExtrasView } from "./extras.js";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
 import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js";
+import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
 
 let activeSub = "map";
 let casinoMaxBet = DEFAULT_CASINO_MAX_BET;
@@ -153,6 +154,8 @@ export function renderTornHub({ getState, showToast, force = false }) {
       boosterCooldownUntil: me.boosterCooldownUntil,
       gangBank: me.gangBank,
       gangUpgrades: me.gangUpgrades,
+      bankInvest: me.bankInvest,
+      staff: me.staff,
       eventsLen: activeSub === "social" ? (st.events || []).length : 0
     });
     if (sig === lastRenderSig) return;
@@ -778,6 +781,55 @@ export function renderTornHub({ getState, showToast, force = false }) {
         showToast(`Gebot von ${bid.toLocaleString("de-DE")} € abgegeben!`, "ok");
         renderTornHub({ getState, showToast, force: true });
         return true;
+      }
+    });
+  } else if (activeSub === "complete") {
+    renderCityCompleteView({
+      container,
+      me,
+      players: st.players,
+      onStartBankInvest: async (amt, sec, rate) => {
+        const spent = spendMoney(me, amt);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        playSound("coin");
+        await updatePlayer(me.uid, {
+          ...spent,
+          bankInvest: { amount: amt, payout: Math.round(amt * rate), endsAt: Date.now() + sec * 1000 }
+        });
+        showToast(`${amt.toLocaleString("de-DE")} € angelegt!`, "ok");
+      },
+      onClaimBankInvest: async () => {
+        const inv = me.bankInvest;
+        if (!inv || Date.now() < inv.endsAt) return;
+        playSound("win");
+        await updatePlayer(me.uid, { bank: (me.bank || 0) + inv.payout, bankInvest: null });
+        showToast(`Festgeld ausgezahlt: +${inv.payout.toLocaleString("de-DE")} € auf die Bank!`, "ok");
+      },
+      onBuyLotto: async () => {
+        const spent = spendMoney(me, 150);
+        if (!spent) return showToast("150 € benötigt!", "err");
+        const r = Math.random();
+        let win = 0;
+        if (r < 0.02) win = 5000;
+        else if (r < 0.12) win = 1500;
+        playSound(win > 0 ? "win" : "fail");
+        await updatePlayer(me.uid, { ...spent, cash: (spent.cash || 0) + win });
+        if (win > 0) {
+          await addEvent(`🎟️ ${me.name} gewinnt ${win.toLocaleString("de-DE")} € im Neon-Lotto!`);
+          showToast(`JACKPOT! +${win.toLocaleString("de-DE")} € gewonnen!`, "ok");
+        } else {
+          showToast("Leider eine Niete! Vielleicht beim nächsten Los.", "err");
+        }
+      },
+      onHireStaff: async (staffId) => {
+        const s = PROPERTY_STAFF.find((x) => x.id === staffId);
+        if (!s) return;
+        const spent = spendMoney(me, s.cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        const staff = { ...(me.staff || {}), [staffId]: true };
+        playSound("coin");
+        await updatePlayer(me.uid, { ...spent, staff });
+        showToast(`${s.name} eingestellt!`, "ok");
       }
     });
   } else if (activeSub === "social") {
