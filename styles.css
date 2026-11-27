@@ -1299,3 +1299,40 @@ button, .btn, .tab-btn, input, select {
   padding: 1rem;
   margin-bottom: 1rem;
 }
+
+/* === SIDEBAR DROPDOWNS & JAIL/HOSPITAL LOCK === */
+.nav-dropdown {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  padding: 0.25rem;
+}
+.nav-dropdown summary {
+  cursor: pointer;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #f5c451;
+  list-style: none;
+  user-select: none;
+}
+.nav-dropdown summary::-webkit-details-marker {
+  display: none;
+}
+.nav-dropdown-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.25rem 0.2rem 0.35rem;
+}
+.nav-dropdown-items .torn-nav-btn {
+  font-size: 0.82rem;
+  padding: 0.45rem 0.65rem;
+}
+@media (max-width: 1024px) {
+  .torn-left-nav {
+    flex-direction: column;
+    overflow-x: visible;
+    white-space: normal;
+  }
+}

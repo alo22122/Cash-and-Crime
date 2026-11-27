@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=15" />
+  <link rel="stylesheet" href="./styles.css?v=16" />
 </head>
 <body>
   <!-- LOBBY / JOIN OVERLAY -->
@@ -130,27 +130,60 @@
     <div id="monopoly-banner" class="monopoly-banner hidden"></div>
 
     <div class="workspace torn-workspace">
-      <!-- LEFT TORN NAVIGATION SIDEBAR -->
+      <!-- LEFT NAVIGATION SIDEBAR WITH DROPDOWNS -->
       <aside class="torn-left-nav" id="torn-subnav">
-        <div class="torn-nav-title">AREAS</div>
-        <button class="torn-nav-btn active" data-sub="map">🗺️ Stadt-Map</button>
-        <button class="torn-nav-btn" data-sub="crimes">🔫 Crimes &amp; Knast</button>
-        <button class="torn-nav-btn" data-sub="combat">💪 Gym &amp; Kampf</button>
-        <button class="torn-nav-btn" data-sub="economy">🏭 Wirtschaft &amp; Crafting</button>
-        <button class="torn-nav-btn" data-sub="skills">📜 RPG-Skills (1–20)</button>
-        <button class="torn-nav-btn" data-sub="shop">🏪 NPC-Shop &amp; Inventar</button>
-        <button class="torn-nav-btn" data-sub="bank_market">🏦 Bank, Wäsche &amp; Markt</button>
-        <button class="torn-nav-btn" data-sub="stocks_view">📈 Aktienmarkt</button>
-        <button class="torn-nav-btn" data-sub="travel">✈️ Flughafen &amp; Reise</button>
-        <button class="torn-nav-btn" data-sub="jobs">💼 Berufe &amp; Kurse</button>
-        <button class="torn-nav-btn" data-sub="racing">🏎️ Street-Racing</button>
-        <button class="torn-nav-btn" data-sub="factions">🏴‍☠️ Kartelle &amp; Imperium</button>
-        <button class="torn-nav-btn" data-sub="missions">🎯 Missionen &amp; Merits</button>
-        <button class="torn-nav-btn" data-sub="casino">🎰 Casino</button>
-        <button class="torn-nav-btn" data-sub="extras">📰 Times, Events &amp; Auktion</button>
-        <button class="torn-nav-btn" data-sub="complete">🏛️ Festgeld, Lotto &amp; Ruhmeshalle</button>
-        <button class="torn-nav-btn" data-sub="social">💬 Social &amp; Chat</button>
-        <button class="torn-nav-btn" data-sub="admin">🛡️ Admin</button>
+        <div class="torn-nav-title">NEON-CITY MENÜ</div>
+        <button class="torn-nav-btn active" data-sub="map">🗺️ Stadt-Karte</button>
+
+        <details class="nav-dropdown" open>
+          <summary>🔫 Unterwelt &amp; Kampf</summary>
+          <div class="nav-dropdown-items">
+            <button class="torn-nav-btn" data-sub="crimes">Verbrechen (50)</button>
+            <button class="torn-nav-btn" data-sub="jail">Knast &amp; Busting</button>
+            <button class="torn-nav-btn" data-sub="combat">Gym, Arsenal &amp; PvP</button>
+            <button class="torn-nav-btn" data-sub="hospital">Krankenhaus &amp; Meds</button>
+          </div>
+        </details>
+
+        <details class="nav-dropdown">
+          <summary>🏭 Wirtschaft &amp; Besitz</summary>
+          <div class="nav-dropdown-items">
+            <button class="torn-nav-btn" data-sub="economy">Rohstoffe, Crafting &amp; Dealer</button>
+            <button class="torn-nav-btn" data-sub="shop">NPC-Shop &amp; Inventar</button>
+            <button class="torn-nav-btn" data-sub="bank_market">Bank, Wäsche &amp; Markt</button>
+            <button class="torn-nav-btn" data-sub="stocks_view">Aktienmarkt (Live-Graph)</button>
+            <button class="torn-nav-btn" data-sub="factions">Häuser, Plantage &amp; Firmen</button>
+          </div>
+        </details>
+
+        <details class="nav-dropdown">
+          <summary>💼 Karriere &amp; Reisen</summary>
+          <div class="nav-dropdown-items">
+            <button class="torn-nav-btn" data-sub="travel">Flughafen (11 Länder)</button>
+            <button class="torn-nav-btn" data-sub="jobs">10 Berufe &amp; Kurse</button>
+            <button class="torn-nav-btn" data-sub="skills">6 RPG-Skills (1–20)</button>
+            <button class="torn-nav-btn" data-sub="missions">Duke-Missionen &amp; Merits</button>
+          </div>
+        </details>
+
+        <details class="nav-dropdown">
+          <summary>🏴‍☠️ Gangs, Racing &amp; Casino</summary>
+          <div class="nav-dropdown-items">
+            <button class="torn-nav-btn" data-sub="factions_gang">Gangs &amp; Organized Crimes</button>
+            <button class="torn-nav-btn" data-sub="racing">Street-Racing &amp; Pink-Slips</button>
+            <button class="torn-nav-btn" data-sub="casino">Casino &amp; Russian Roulette</button>
+            <button class="torn-nav-btn" data-sub="complete">Festgeld, Lotto &amp; Ruhmeshalle</button>
+            <button class="torn-nav-btn" data-sub="extras">Times, Events &amp; Auktion</button>
+          </div>
+        </details>
+
+        <details class="nav-dropdown">
+          <summary>💬 Social &amp; Admin</summary>
+          <div class="nav-dropdown-items">
+            <button class="torn-nav-btn" data-sub="social">Chat, PMs, Trades &amp; Kredite</button>
+            <button class="torn-nav-btn" data-sub="admin">Admin-Kontrollzentrum</button>
+          </div>
+        </details>
       </aside>
 
       <main class="main-panel">
@@ -354,6 +387,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=15"></script>
+  <script type="module" src="./app.js?v=16"></script>
 </body>
 </html>
