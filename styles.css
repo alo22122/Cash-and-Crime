@@ -1335,4 +1335,155 @@ button, .btn, .tab-btn, input, select {
     overflow-x: visible;
     white-space: normal;
   }
+  .crafting-workbench-layout {
+    grid-template-columns: 1fr;
+  }
 }
+
+/* === 3x3 CRAFTING TABLE === */
+.crafting-workbench-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 1rem;
+  align-items: start;
+}
+.craft-inv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.5rem;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.craft-inv-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  cursor: grab;
+  user-select: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.craft-inv-item:hover {
+  border-color: rgba(245, 196, 81, 0.5);
+  background: rgba(245, 196, 81, 0.08);
+}
+.craft-inv-item.selected {
+  border-color: #f5c451;
+  background: rgba(245, 196, 81, 0.18);
+  box-shadow: 0 0 0 2px rgba(245, 196, 81, 0.25);
+}
+.craft-inv-item.depleted {
+  opacity: 0.4;
+}
+.craft-mat-icon {
+  font-size: 1.35rem;
+}
+.craft-mat-info {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.82rem;
+}
+.craft-station {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin: 1rem 0;
+}
+.craft-grid-3x3 {
+  display: grid;
+  grid-template-columns: repeat(3, 82px);
+  grid-template-rows: repeat(3, 82px);
+  gap: 0.45rem;
+  background: rgba(0, 0, 0, 0.35);
+  padding: 0.6rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.craft-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 2px dashed rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+  color: #9aa4b2;
+  cursor: pointer;
+  padding: 0.25rem;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.craft-slot.filled {
+  border-style: solid;
+  border-color: rgba(245, 196, 81, 0.55);
+  background: rgba(245, 196, 81, 0.1);
+  color: #f8fafc;
+}
+.craft-slot.drag-over {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.18);
+}
+.craft-slot-icon {
+  font-size: 1.35rem;
+}
+.craft-slot-name {
+  font-size: 0.68rem;
+  line-height: 1.1;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 72px;
+  white-space: nowrap;
+}
+.craft-slot-qty {
+  font-size: 0.72rem;
+  color: #f5c451;
+  font-weight: 700;
+}
+.craft-arrow {
+  font-size: 1.6rem;
+}
+.craft-output-box {
+  min-width: 150px;
+  min-height: 110px;
+  padding: 0.85rem;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.craft-output-box.ready {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.12);
+  box-shadow: 0 0 18px rgba(34, 197, 94, 0.22);
+}
+.craft-out-title {
+  font-weight: 700;
+  color: #f5c451;
+  font-size: 0.95rem;
+}
+.craft-out-meta {
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  margin-top: 0.25rem;
+}
+.craft-out-warn {
+  font-size: 0.75rem;
+  color: #f87171;
+  margin-top: 0.3rem;
+}
+.craft-actions {
+  display: flex;
+  gap: 0.65rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+

@@ -94,13 +94,18 @@ export function renderEconomyView({
   onSellLoot,
   onMeltLoot,
   onSellDrugNpc,
-  onSellDrugMarket
+  onSellDrugMarket,
+  section = "all"
 }) {
   const craftLvl = getSkillLevel(me, "crafting");
   const gatherLvl = getSkillLevel(me, "gathering");
+  const showResources = section === "all" || section === "resources";
+  const showCrafting = section === "all";
+  const showDealer = section === "all" || section === "dealer";
   let html = "";
 
   // 1. Aktiv Rohstoffe sammeln (-5 Energy + Skill-Check)
+  if (showResources) {
   html += `<div class="card"><h4>⛏️ Rohstoffe aktiv sammeln (Sammeln-Skill: Lvl ${gatherLvl} · -5 Energy + Skill-Check)</h4><div class="btn-row">`;
   for (const spot of GATHER_SPOTS) {
     const dropNames = spot.drops.map((d) => RESOURCES[d].name).join(", ");
@@ -129,8 +134,10 @@ export function renderEconomyView({
     `;
   }
   html += `</div></div>`;
+  }
 
   // 3. Zwischenprodukte
+  if (showCrafting) {
   html += `<div class="card"><h4>⚙️ Zwischenprodukte herstellen (Crafting-Skill: Lvl ${craftLvl} · -3 Energy)</h4><div class="crime-grid">`;
   for (const inter of Object.values(INTERMEDIATES)) {
     const owned = me.intermediates?.[inter.id] || 0;
@@ -180,8 +187,10 @@ export function renderEconomyView({
     `;
   }
   html += `</div></div>`;
+  }
 
   // 6. Krypto-Mining
+  if (showResources) {
   const coins = Number((me.cryptoCoins || 0).toFixed(2));
   const coinRate = 120;
   html += `
@@ -202,8 +211,10 @@ export function renderEconomyView({
     `;
   }
   html += `</div></div>`;
+  }
 
   // 7. Schwarzmarkt-Drogen-Dealer (Hehler für gecraftete Drogen)
+  if (showDealer) {
   html += `<div class="card"><h4>💊 Schwarzmarkt-Drogen-Dealer (Eigene Drogen verkaufen)</h4><div class="crime-grid">`;
   for (const d of Object.values(DRUGS)) {
     const owned = me.drugs?.[d.id] || 0;
@@ -221,8 +232,10 @@ export function renderEconomyView({
     `;
   }
   html += `</div></div>`;
+  }
 
   // 8. Hehler / Pfandhaus
+  if (showResources) {
   html += `<div class="card"><h4>💎 Hehler &amp; Pfandhaus (Diebesgut)</h4><div class="crime-grid">`;
   for (const item of Object.values(LOOT_ITEMS)) {
     const owned = me.loot?.[item.id] || 0;
@@ -238,6 +251,7 @@ export function renderEconomyView({
     `;
   }
   html += `</div></div>`;
+  }
 
   container.innerHTML = html;
 

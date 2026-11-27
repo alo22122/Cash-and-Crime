@@ -20,6 +20,7 @@ import { renderExtrasView } from "./extras.js";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
 import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js";
 import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
+import { renderCraftingTableView } from "./crafting.js";
 
 let activeSub = "map";
 let casinoMaxBet = DEFAULT_CASINO_MAX_BET;
@@ -53,14 +54,27 @@ function spendMoney(me, amount) {
   return { cash, bank };
 }
 
+function filterCardsByHeading(container, keywords) {
+  if (!container || !keywords || keywords.length === 0) return;
+  const cards = Array.from(container.children).filter((el) => el.classList && el.classList.contains("card"));
+  cards.forEach((card) => {
+    const head = card.querySelector("h2, h3, h4");
+    const txt = (head?.textContent || "").toLowerCase();
+    const keep = keywords.some((kw) => txt.includes(kw.toLowerCase()));
+    if (!keep) card.style.display = "none";
+  });
+}
+
 function showMainSection(sub) {
   const tabTorn = document.getElementById("tab-torn");
   const tabEco = document.getElementById("tab-economy");
   const tabStocks = document.getElementById("tab-stocks");
   [tabTorn, tabEco, tabStocks].forEach((el) => el?.classList.remove("active"));
 
-  if (sub === "bank_market") {
+  if (sub === "bank_market" || sub === "blackmarket") {
     tabEco?.classList.add("active");
+    const twoCol = tabEco?.querySelector(".two-col");
+    if (twoCol) twoCol.style.display = sub === "blackmarket" ? "none" : "";
   } else if (sub === "stocks_view") {
     tabStocks?.classList.add("active");
   } else {
@@ -113,7 +127,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
     });
   }
 
-  if (activeSub === "bank_market" || activeSub === "stocks_view") {
+  if (activeSub === "bank_market" || activeSub === "blackmarket" || activeSub === "stocks_view") {
     return;
   }
 
@@ -168,7 +182,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
   const hospitalized = isHospitalized(me);
   const subnavEl = document.getElementById("torn-subnav");
   if (subnavEl) {
-    subnavEl.querySelectorAll(".sub-btn").forEach((btn) => {
+    subnavEl.querySelectorAll(".torn-nav-btn").forEach((btn) => {
       const sub = btn.dataset.sub;
       if (jailed) {
         btn.disabled = sub !== "jail";
@@ -438,7 +452,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
     });
   } else if (activeSub === "skills") {
     renderSkillsView({ container, me });
-  } else if (activeSub === "shop") {
+  } else if (activeSub === "shop" || activeSub === "inventory") {
     renderNpcShopAndInventoryView({
       container,
       me,
@@ -495,6 +509,8 @@ export function renderTornHub({ getState, showToast, force = false }) {
         showToast(`${g.name} gekauft & ausgerüstet!`, "ok");
       }
     });
+    if (activeSub === "shop") filterCardsByHeading(container, ["NPC-Kiosk", "NPC-Basic-Arsenal"]);
+    if (activeSub === "inventory") filterCardsByHeading(container, ["Stadt-Inventar"]);
   } else if (activeSub === "crimes") {
     renderCrimesView({
       container,
@@ -623,10 +639,107 @@ export function renderTornHub({ getState, showToast, force = false }) {
         });
       }
     });
-  } else if (activeSub === "economy") {
+  } else if (activeSub === "crafting") {
+    renderCraftingTableView({
+      container,
+      me,
+      showToast,
+      onCraftRecipe: async (rec) => {
+        if (!canAffordRecipe(me, rec.recipe)) return showToast("Nicht genug Materialien!", "err");
+        const consumed = consumeRecipe(me, rec.recipe);
+        const sk = addSkillXp(me, "crafting", 30);
+        const patch = { ...consumed, ...sk.patch };
+        if (rec.resultType === "intermediate") {
+          patch.intermediates = { ...(consumed.intermediates || {}), [rec.targetId]: (consumed.intermediates?.[rec.targetId] || 0) + (rec.qty || 1) };
+        } else if (rec.resultType === "tool") {
+          patch.inventory = { ...(me.inventory || {}), [rec.targetId]: (me.inventory?.[rec.targetId] || 0) + (rec.qty || 1) };
+        } else if (rec.resultType === "drug") {
+          patch.drugs = { ...(me.drugs || {}), [rec.targetId]: (me.drugs?.[rec.targetId] || 0) + (rec.qty || 1) };
+        } else if (rec.resultType === "material_craft" && rec.craftDef) {
+          const mc = rec.craftDef;
+          if (mc.type === "ammo") patch.ammo = { ...(me.ammo || {}), [mc.targetId]: (me.ammo?.[mc.targetId] || 0) + mc.qty };
+          else if (mc.type === "med") patch.meds = { ...(me.meds || {}), [mc.targetId]: (me.meds?.[mc.targetId] || 0) + mc.qty };
+          else if (mc.type === "equip") patch.loadout = { ...(me.loadout || {}), [mc.slot]: mc.targetId };
+          else if (mc.type === "rig") patch.miningRigs = { ...(me.miningRigs || {}), [mc.targetId]: (me.miningRigs?.[mc.targetId] || 0) + mc.qty };
+        }
+        playSound("win");
+        await updatePlayer(me.uid, patch);
+        showToast(`🔨 ${rec.name} gecraftet! (+30 Crafting-XP)`, "ok");
+        renderTornHub({ getState, showToast, force: true });
+      }
+    });
+  } else if (activeSub === "bank") {
+    const cash = Math.round(me.cash || 0);
+    const bank = Math.round(me.bank || 0);
+    container.innerHTML = `
+      <div class="card">
+        <div class="card-head">
+          <h2>🏦 Neon-City Bank</h2>
+          <span class="badge">Sicher vor Überfällen</span>
+        </div>
+        <div class="torn-grid-2" style="margin:12px 0">
+          <div class="torn-mini-card">
+            <div class="muted">Bargeld (auf der Hand)</div>
+            <strong class="mono" style="font-size:1.3rem">${cash.toLocaleString("de-DE")} €</strong>
+          </div>
+          <div class="torn-mini-card">
+            <div class="muted">Bankguthaben (geschützt)</div>
+            <strong class="mono" style="font-size:1.3rem;color:#4ade80">${bank.toLocaleString("de-DE")} €</strong>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn btn-primary" id="bank-deposit-all-btn" ${cash <= 0 ? "disabled" : ""}>📥 Alles einzahlen (${cash.toLocaleString("de-DE")} €)</button>
+          <button class="btn btn-ghost" id="bank-withdraw-all-btn" ${bank <= 0 ? "disabled" : ""}>📤 Alles abheben (${bank.toLocaleString("de-DE")} €)</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("bank-deposit-all-btn")?.addEventListener("click", async () => {
+      if (cash <= 0) return;
+      playSound("coin");
+      await updatePlayer(me.uid, { cash: 0, bank: bank + cash });
+      showToast(`${cash.toLocaleString("de-DE")} € sicher eingezahlt!`, "ok");
+    });
+    document.getElementById("bank-withdraw-all-btn")?.addEventListener("click", async () => {
+      if (bank <= 0) return;
+      playSound("coin");
+      await updatePlayer(me.uid, { cash: cash + bank, bank: 0 });
+      showToast(`${bank.toLocaleString("de-DE")} € abgehoben!`, "ok");
+    });
+  } else if (activeSub === "launder") {
+    const dirty = Math.round(me.dirty || 0);
+    const feePct = (me.courses || []).includes("edu_finance") ? 10 : 18;
+    const cleanOut = Math.round(dirty * (1 - feePct / 100));
+    container.innerHTML = `
+      <div class="card">
+        <div class="card-head">
+          <h2>🧼 Geldwäsche</h2>
+          <span class="badge">Gebühr: ${feePct}%</span>
+        </div>
+        <p class="muted">Wasche dein Schwarzgeld aus Verbrechen in sauberes Bargeld um.</p>
+        <div class="torn-grid-2" style="margin:12px 0">
+          <div class="torn-mini-card">
+            <div class="muted">Schwarzgeld</div>
+            <strong class="mono" style="font-size:1.3rem;color:#f87171">${dirty.toLocaleString("de-DE")} €</strong>
+          </div>
+          <div class="torn-mini-card">
+            <div class="muted">Auszahlung nach Wäsche</div>
+            <strong class="mono" style="font-size:1.3rem;color:#4ade80">${cleanOut.toLocaleString("de-DE")} €</strong>
+          </div>
+        </div>
+        <button class="btn btn-primary" id="launder-all-btn" ${dirty <= 0 ? "disabled" : ""}>🧼 Alles waschen (+${cleanOut.toLocaleString("de-DE")} €)</button>
+      </div>
+    `;
+    document.getElementById("launder-all-btn")?.addEventListener("click", async () => {
+      if (dirty <= 0) return;
+      playSound("coin");
+      await updatePlayer(me.uid, { dirty: 0, cash: (me.cash || 0) + cleanOut });
+      showToast(`${cleanOut.toLocaleString("de-DE")} € sauber gewaschen!`, "ok");
+    });
+  } else if (activeSub === "economy" || activeSub === "resources" || activeSub === "dealer") {
     renderEconomyView({
       container,
       me,
+      section: activeSub === "resources" ? "resources" : activeSub === "dealer" ? "dealer" : "all",
       onGather: async (spotId) => {
         const curEn = me.energy ?? 100;
         if (curEn < 5) return showToast("Nicht genug Energy (5 benötigt)!", "err");
@@ -760,7 +873,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
         showToast(`${item.name} zu +${item.meltGold}g Gold eingeschmolzen!`, "ok");
       }
     });
-  } else if (activeSub === "combat") {
+  } else if (activeSub === "combat" || activeSub === "gym" || activeSub === "arsenal" || activeSub === "pvp") {
     renderCombatView({
       container,
       me,
@@ -1014,6 +1127,9 @@ export function renderTornHub({ getState, showToast, force = false }) {
         showToast(`Kopfgeld auf ${target.name} ausgesetzt!`, "ok");
       }
     });
+    if (activeSub === "gym") filterCardsByHeading(container, ["Gym"]);
+    if (activeSub === "arsenal") filterCardsByHeading(container, ["Loadout", "Medizin"]);
+    if (activeSub === "pvp") filterCardsByHeading(container, ["Rundenkampf", "Kopfgeld", "PvP-Ziele"]);
   } else if (activeSub === "travel") {
     renderTravelView({
       container,
@@ -1108,7 +1224,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
         showToast(`Schmuggelware für +${totalCash.toLocaleString("de-DE")} € verkauft!`, "ok");
       }
     });
-  } else if (activeSub === "jobs") {
+  } else if (activeSub === "jobs" || activeSub === "courses") {
     renderJobsView({
       container,
       me,
@@ -1163,6 +1279,8 @@ export function renderTornHub({ getState, showToast, force = false }) {
         showToast("Kurs abgeschlossen! Neuer Perk aktiv!", "ok");
       }
     });
+    if (activeSub === "jobs") filterCardsByHeading(container, ["Berufe"]);
+    if (activeSub === "courses") filterCardsByHeading(container, ["Kurse"]);
   } else if (activeSub === "racing") {
     renderRacingView({
       container,
@@ -1218,7 +1336,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
         }
       }
     });
-  } else if (activeSub === "factions" || activeSub === "factions_gang") {
+  } else if (activeSub === "factions" || activeSub === "factions_gang" || activeSub === "houses" || activeSub === "plantation" || activeSub === "companies" || activeSub === "gangs" || activeSub === "organized_crimes") {
     renderFactionsAndEmpireView({
       container,
       me,
@@ -1372,7 +1490,10 @@ export function renderTornHub({ getState, showToast, force = false }) {
         showToast(`${target.name} angeworben!`, "ok");
       }
     });
-  } else if (activeSub === "missions") {
+    if (activeSub === "houses" || activeSub === "plantation") filterCardsByHeading(container, ["Haus-Innenraum", "Größeres Haus"]);
+    if (activeSub === "companies") filterCardsByHeading(container, ["Firmen"]);
+    if (activeSub === "gangs" || activeSub === "organized_crimes" || activeSub === "factions_gang") filterCardsByHeading(container, ["Gang"]);
+  } else if (activeSub === "missions" || activeSub === "merits") {
     renderMissionsView({
       container,
       me,
@@ -1436,7 +1557,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
         setResult(res.msg);
       }
     });
-  } else if (activeSub === "extras") {
+  } else if (activeSub === "extras" || activeSub === "newspaper" || activeSub === "events" || activeSub === "auction") {
     renderExtrasView({
       container,
       me,
@@ -1496,7 +1617,10 @@ export function renderTornHub({ getState, showToast, force = false }) {
         return true;
       }
     });
-  } else if (activeSub === "complete") {
+    if (activeSub === "newspaper") filterCardsByHeading(container, ["Times"]);
+    if (activeSub === "events") filterCardsByHeading(container, ["Stadt-Event", "Login-Streak", "Co-op-Heist"]);
+    if (activeSub === "auction") filterCardsByHeading(container, ["Auktion"]);
+  } else if (activeSub === "complete" || activeSub === "fixed_deposit" || activeSub === "lotto" || activeSub === "hall_of_fame") {
     renderCityCompleteView({
       container,
       me,
@@ -1545,7 +1669,10 @@ export function renderTornHub({ getState, showToast, force = false }) {
         showToast(`${s.name} eingestellt!`, "ok");
       }
     });
-  } else if (activeSub === "social") {
+    if (activeSub === "fixed_deposit") filterCardsByHeading(container, ["Festgeld", "Immobilien-Personal"]);
+    if (activeSub === "lotto") filterCardsByHeading(container, ["Lotto"]);
+    if (activeSub === "hall_of_fame") filterCardsByHeading(container, ["Abzeichen", "Ruhmeshalle"]);
+  } else if (activeSub === "social" || activeSub === "chat" || activeSub === "pms" || activeSub === "trades" || activeSub === "loans") {
     renderSocialView({
       container,
       me,
@@ -1623,6 +1750,10 @@ export function renderTornHub({ getState, showToast, force = false }) {
         showToast("Bank-Kredit vollständig zurückgezahlt!", "ok");
       }
     });
+    if (activeSub === "chat") filterCardsByHeading(container, ["Klassen-Chat"]);
+    if (activeSub === "pms") filterCardsByHeading(container, ["Nachrichten-Postfach"]);
+    if (activeSub === "trades") filterCardsByHeading(container, ["Tauschverträge"]);
+    if (activeSub === "loans") filterCardsByHeading(container, ["Bank-Kredit"]);
   } else if (activeSub === "admin") {
     renderAdminView({
       container,
