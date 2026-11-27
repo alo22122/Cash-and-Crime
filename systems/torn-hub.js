@@ -14,6 +14,7 @@ import { renderSocialView } from "./social.js";
 import { renderAdminView } from "./admin.js";
 import { openSkillChallenge } from "./skill-challenge.js";
 import { renderTutorialBanner } from "./tutorial.js";
+import { renderCityMapView } from "./city-map.js";
 
 let activeSub = "crimes";
 let casinoMaxBet = DEFAULT_CASINO_MAX_BET;
@@ -67,7 +68,15 @@ export function renderTornHub({ getState, showToast }) {
     });
   }
 
-  if (activeSub === "crimes") {
+  if (activeSub === "map") {
+    renderCityMapView({
+      container,
+      onNavigate: (targetSub) => {
+        const btn = document.querySelector(`#torn-subnav .torn-sub-btn[data-sub="${targetSub}"]`);
+        if (btn) btn.click();
+      }
+    });
+  } else if (activeSub === "crimes") {
     renderCrimesView({
       container,
       me,

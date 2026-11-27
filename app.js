@@ -146,6 +146,34 @@ async function boot() {
     location.reload();
   });
 
+  const savedName = localStorage.getItem("cc_player_name");
+  if (res.uid && savedName) {
+    const savedCode = localStorage.getItem("cc_lobby_code") || "GLOBAL";
+    state.lobbyCode = savedCode;
+    joinLobby({
+      lobbyCode: savedCode,
+      playerName: savedName,
+      role: "none",
+      callbacks: {
+        onPlayers: (players) => {
+          state.players = players;
+          renderAll();
+        },
+        onMarket: (market) => {
+          state.market = market;
+          renderMarket();
+        },
+        onEvents: (events) => {
+          state.events = events;
+          renderEvents();
+        }
+      }
+    }).then(() => {
+      document.getElementById("lobby-screen")?.classList.add("hidden");
+      document.getElementById("game-shell")?.classList.remove("hidden");
+    }).catch(() => {});
+  }
+
   document.getElementById("join-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     authErrorEl.classList.add("hidden");
@@ -154,7 +182,7 @@ async function boot() {
     const email = document.getElementById("auth-email").value.trim();
     const password = document.getElementById("auth-password").value;
     const name = document.getElementById("player-name").value.trim() || "Spieler";
-    const code = document.getElementById("lobby-code").value.trim().toUpperCase() || "KLA7";
+    const code = document.getElementById("lobby-code").value.trim().toUpperCase() || "GLOBAL";
     const role = document.querySelector('input[name="role"]:checked')?.value || "none";
 
     try {
@@ -174,6 +202,8 @@ async function boot() {
       return;
     }
 
+    localStorage.setItem("cc_player_name", name);
+    localStorage.setItem("cc_lobby_code", code);
     state.lobbyCode = code;
     await joinLobby({
       lobbyCode: code,

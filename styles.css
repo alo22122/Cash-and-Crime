@@ -1032,3 +1032,39 @@ button, .btn, .tab-btn, input, select {
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   }
 }
+
+/* === NEON-CITY MAP === */
+.city-map-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+.city-node {
+  text-align: left;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 3px solid var(--node-color, #f5c451);
+  border-radius: 12px;
+  padding: 0.9rem;
+  color: inherit;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.city-node:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.07);
+}
+.city-node-icon {
+  font-size: 1.6rem;
+  margin-bottom: 0.35rem;
+}
+.city-node-title {
+  font-weight: 700;
+  font-size: 0.98rem;
+  margin-bottom: 0.25rem;
+}
+.city-node-desc {
+  font-size: 0.8rem;
+  color: #9aa4b2;
+}
