@@ -135,7 +135,7 @@ async function boot() {
   document.querySelectorAll('input[name="auth-mode"]').forEach((radio) => {
     radio.addEventListener("change", () => {
       const isLogin = radio.value === "login" && radio.checked;
-      roleSection.classList.toggle("hidden", isLogin);
+      roleSection?.classList.toggle("hidden", isLogin);
       submitBtn.textContent = isLogin ? "Einloggen & Lobby betreten" : "Registrieren & bei 0 € starten";
       authErrorEl.classList.add("hidden");
     });
