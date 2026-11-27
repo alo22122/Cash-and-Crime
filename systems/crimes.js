@@ -13,6 +13,21 @@ export function getJailRemainingSec(player) {
   return Math.max(0, Math.ceil((player.jailUntil - Date.now()) / 1000));
 }
 
+export const LEVEL_XP_THRESHOLDS = [0, 500, 1500, 3500, 7500, 15000, 28000, 50000, 85000, 140000];
+
+export function calcLevelFromXp(xp = 0) {
+  let lvl = 1;
+  for (let i = 1; i < LEVEL_XP_THRESHOLDS.length; i++) {
+    if (xp >= LEVEL_XP_THRESHOLDS[i]) lvl = i + 1;
+  }
+  return lvl;
+}
+
+export function getNextLevelXp(level = 1) {
+  if (level >= LEVEL_XP_THRESHOLDS.length) return LEVEL_XP_THRESHOLDS[LEVEL_XP_THRESHOLDS.length - 1];
+  return LEVEL_XP_THRESHOLDS[level] || 140000;
+}
+
 export function getCrimeReqLevel(crime) {
   if (!crime) return 1;
   const max = crime.maxCash || 0;
@@ -40,7 +55,7 @@ export function renderCrimesView({ container, me, players, onExecuteCrime, onPay
 
   const playerLevel = me.level || 1;
   const playerXp = me.xp || 0;
-  const nextLevelXp = playerLevel * 250;
+  const nextLevelXp = getNextLevelXp(playerLevel);
 
   let html = `
     <div class="how-to-box">

@@ -1,7 +1,7 @@
 // Zentraler Hub für alle 16 Torn-Imperium-Systeme
 import { updatePlayer, addEvent, resetDemoState } from "../firebase-service.js";
 import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, MEDS, DRUGS, COUNTRIES } from "../data/catalog.js";
-import { renderCrimesView, resolveCrimeExecution, getBailCost } from "./crimes.js";
+import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp } from "./crimes.js";
 import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe } from "./economy.js";
 import { renderCombatView, GYMS, calcBattlePower } from "./combat.js";
 import { renderTravelView } from "./travel.js";
@@ -18,6 +18,7 @@ import { renderCityMapView } from "./city-map.js";
 
 let activeSub = "map";
 let casinoMaxBet = DEFAULT_CASINO_MAX_BET;
+let lastRenderSig = "";
 
 const HOW_TO_TEXT = {
   map: "Tippe auf einen Stadtbezirk auf der Karte oder nutze das linke Menü, um zwischen allen Bereichen zu wechseln. Dein Browser speichert deinen Fortschritt automatisch.",
@@ -76,7 +77,7 @@ export function initTornHub({ getState, showToast }) {
   syncFromHash();
   window.addEventListener("hashchange", () => {
     syncFromHash();
-    renderTornHub({ getState, showToast });
+    renderTornHub({ getState, showToast, force: true });
   });
 
   if (subnav) {
@@ -88,13 +89,13 @@ export function initTornHub({ getState, showToast }) {
           b.classList.toggle("active", b === btn);
         });
         showMainSection(activeSub);
-        renderTornHub({ getState, showToast });
+        renderTornHub({ getState, showToast, force: true });
       });
     });
   }
 }
 
-export function renderTornHub({ getState, showToast }) {
+export function renderTornHub({ getState, showToast, force = false }) {
   const container = document.getElementById("torn-view-container");
   if (!container) return;
   const st = getState();
@@ -115,6 +116,44 @@ export function renderTornHub({ getState, showToast }) {
 
   if (activeSub === "bank_market" || activeSub === "stocks_view") {
     return;
+  }
+
+  // Verhindere unnötiges Neu-Rendern während Input-Fokus oder unverändertem State
+  if (!force) {
+    const activeEl = document.activeElement;
+    if (activeEl && container.contains(activeEl) && (activeEl.tagName === "INPUT" || activeEl.tagName === "SELECT")) {
+      return;
+    }
+    const sig = JSON.stringify({
+      activeSub,
+      level: me.level,
+      xp: me.xp,
+      nerve: me.nerve,
+      energy: me.energy,
+      hp: me.hp,
+      jailUntil: me.jailUntil,
+      hospitalUntil: me.hospitalUntil,
+      inv: me.inventory,
+      res: me.resources,
+      inter: me.intermediates,
+      loot: me.loot,
+      stats: me.stats,
+      loadout: me.loadout,
+      meds: me.meds,
+      drugs: me.drugs,
+      job: me.job,
+      car: me.car,
+      faction: me.faction,
+      housing: me.housing,
+      companies: me.companies,
+      missions: me.claimedMissions,
+      merits: me.meritPoints,
+      eventsLen: activeSub === "social" ? (st.events || []).length : 0
+    });
+    if (sig === lastRenderSig) return;
+    lastRenderSig = sig;
+  } else {
+    lastRenderSig = "";
   }
 
   if (activeSub === "map") {
@@ -160,7 +199,7 @@ export function renderTornHub({ getState, showToast }) {
             const loot = { ...(me.loot || {}) };
             if (res.lootDropped) loot[res.lootDropped] = (loot[res.lootDropped] || 0) + 1;
             const newXp = (me.xp || 0) + res.xpGain;
-            const newLevel = Math.max(me.level || 1, 1 + Math.floor(newXp / 250));
+            const newLevel = Math.max(me.level || 1, calcLevelFromXp(newXp));
             await updatePlayer(me.uid, {
               nerve: Math.max(0, currentNerve - nerveCost),
               dirtyCash: (me.dirtyCash || 0) + res.dirtyGain,

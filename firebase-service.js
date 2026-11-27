@@ -53,7 +53,22 @@ export async function initService() {
       fbAuth = authMod.getAuth(fbApp);
       fbDb = fs.getFirestore(fbApp);
       mode = "firebase";
-      return { mode, uid: fbAuth.currentUser?.uid || null };
+      const restoredUid = await new Promise((resolve) => {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (!settled) { settled = true; resolve(fbAuth.currentUser?.uid || null); }
+        }, 1500);
+        const unsub = authMod.onAuthStateChanged(fbAuth, (user) => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            unsub();
+            resolve(user?.uid || null);
+          }
+        });
+      });
+      currentUid = restoredUid;
+      return { mode, uid: currentUid };
     } catch (err) {
       console.warn("Firebase Init fehlgeschlagen, wechsle in Demo-Modus:", err);
     }
