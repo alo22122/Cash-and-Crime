@@ -88,12 +88,19 @@ export function renderTornHub({ getState, showToast }) {
           return;
         }
         const difficulty = res.dirtyGain > 5000 ? 3 : res.dirtyGain > 1000 ? 2 : 1;
+        const nerveCost = difficulty === 3 ? 6 : difficulty === 2 ? 4 : 2;
+        const currentNerve = me.nerve ?? 30;
+        if (currentNerve < nerveCost) {
+          showToast(`Nicht genug Nerve! (${currentNerve}/${nerveCost} benötigt – regeneriert alle 30s)`, "err");
+          return;
+        }
         openSkillChallenge({
-          title: "Verbrechen ausführen",
+          title: `Verbrechen (${nerveCost} Nerve)`,
           difficulty,
           onSuccess: async () => {
             if (!res.ok && res.jailed) {
               await updatePlayer(me.uid, {
+                nerve: Math.max(0, currentNerve - nerveCost),
                 jailUntil: res.jailUntil,
                 heat: Math.min(100, (me.heat || 0) + res.heatGain)
               });
@@ -106,6 +113,7 @@ export function renderTornHub({ getState, showToast }) {
             const newXp = (me.xp || 0) + res.xpGain;
             const newLevel = Math.max(me.level || 1, 1 + Math.floor(newXp / 250));
             await updatePlayer(me.uid, {
+              nerve: Math.max(0, currentNerve - nerveCost),
               dirtyCash: (me.dirtyCash || 0) + res.dirtyGain,
               xp: newXp,
               level: newLevel,
@@ -117,10 +125,10 @@ export function renderTornHub({ getState, showToast }) {
           },
           onFail: async () => {
             await updatePlayer(me.uid, {
-              jailUntil: Date.now() + 60000,
-              heat: Math.min(100, (me.heat || 0) + 8)
+              nerve: Math.max(0, currentNerve - nerveCost),
+              heat: Math.min(100, (me.heat || 0) + 5)
             });
-            showToast("Skill-Check verfehlt! 60s Knast!", "err");
+            showToast(`Skill-Check verfehlt! -${nerveCost} Nerve, keine Beute (+5 Heat).`, "err");
           }
         });
       },
