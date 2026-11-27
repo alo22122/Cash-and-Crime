@@ -13,6 +13,19 @@ export function getJailRemainingSec(player) {
   return Math.max(0, Math.ceil((player.jailUntil - Date.now()) / 1000));
 }
 
+export function getCrimeReqLevel(crime) {
+  if (!crime) return 1;
+  const max = crime.maxCash || 0;
+  if (max <= 350) return 1;
+  if (max <= 1000) return 2;
+  if (max <= 2500) return 3;
+  if (max <= 5000) return 4;
+  if (max <= 10000) return 5;
+  if (max <= 20000) return 6;
+  if (max <= 40000) return 8;
+  return 10;
+}
+
 export function getBailCost(player) {
   const rem = getJailRemainingSec(player);
   const level = Math.max(1, player?.level || 1);
@@ -25,10 +38,14 @@ export function renderCrimesView({ container, me, players, onExecuteCrime, onPay
   const remSec = getJailRemainingSec(me);
   const bailCost = getBailCost(me);
 
+  const playerLevel = me.level || 1;
+  const playerXp = me.xp || 0;
+  const nextLevelXp = playerLevel * 250;
+
   let html = `
     <div class="how-to-box">
-      <strong>ℹ️ Wie funktionieren Verbrechen?</strong>
-      <span>Wähle eine Kategorie, tippe auf <b>Ausführen</b> und triff den grünen Bereich im <b>Skill-Check</b>. Jedes Verbrechen kostet <b>Nerve</b> (regeneriert alle 30s) und bringt <b>Schwarzgeld</b> + evtl. Diebesgut. Verfehlst du den Skill-Check, verlierst du nur Nerve (kein Knast). Nur bei Pech im Verbrechen selbst landest du kurz im Knast.</span>
+      <strong>ℹ️ Wie funktionieren Verbrechen? (Dein Level: ${playerLevel} · XP: ${playerXp}/${nextLevelXp})</strong>
+      <span>Wähle eine Kategorie, tippe auf <b>Ausführen</b> und triff den grünen Bereich im <b>Skill-Check</b>. Durch XP steigst du im Level auf und schaltest schwerere Verbrechen &amp; Groß-Heists frei!</span>
     </div>
   `;
 
@@ -76,28 +93,33 @@ export function renderCrimesView({ container, me, players, onExecuteCrime, onPay
       <div class="crime-grid">
   `;
   for (const c of catCrimes) {
+    const reqLvl = getCrimeReqLevel(c);
+    const hasLevel = playerLevel >= reqLvl;
     const toolInfo = c.tool ? (TOOLS[c.tool]?.name || LOOT_ITEMS[c.tool]?.name || c.tool) : null;
     const hasTool = !c.tool || (me.inventory?.[c.tool] || 0) > 0 || (me.loot?.[c.tool] || 0) > 0;
     const lootName = c.loot ? LOOT_ITEMS[c.loot]?.name : null;
     const nerveCost = c.maxCash > 5000 ? 6 : c.maxCash > 1000 ? 4 : 2;
+    const locked = !hasLevel || !hasTool || jailed;
 
     html += `
-      <div class="crime-item ${!hasTool || jailed ? "disabled" : ""}">
+      <div class="crime-item ${locked ? "disabled" : ""}">
         <div class="crime-top">
           <strong>${c.name}</strong>
           <span class="badge">${c.minCash.toLocaleString("de-DE")}–${c.maxCash.toLocaleString("de-DE")} €</span>
         </div>
         <div class="crime-meta">
+          <span class="${hasLevel ? "ok" : "err"}">${hasLevel ? `Lvl ${reqLvl}` : `🔒 Ab Lvl ${reqLvl}`}</span>
           <span>-${nerveCost} Nerve</span>
           <span>+${c.xp} XP</span>
           <span>+${c.heat} Heat</span>
-          <span>Knast: ${Math.round(c.jailChance * 100)}%</span>
         </div>
         <div class="crime-req">
           ${toolInfo ? `<span class="${hasTool ? "ok" : "err"}">Tool: ${toolInfo}</span>` : `<span>Kein Tool nötig</span>`}
           ${lootName ? `<span class="loot-tag">Loot: ${lootName}</span>` : ""}
         </div>
-        <button class="btn btn-primary btn-sm btn-do-crime" data-id="${c.id}" ${!hasTool || jailed ? "disabled" : ""}>Ausführen (-${nerveCost} Nerve)</button>
+        <button class="btn btn-primary btn-sm btn-do-crime" data-id="${c.id}" ${locked ? "disabled" : ""}>
+          ${!hasLevel ? `🔒 Ab Level ${reqLvl}` : `Ausführen (-${nerveCost} Nerve)`}
+        </button>
       </div>
     `;
   }
@@ -126,6 +148,10 @@ export function resolveCrimeExecution(me, crimeId) {
   const crime = CRIMES.find((c) => c.id === crimeId);
   if (!crime) return { ok: false, msg: "Unbekanntes Verbrechen." };
   if (isJailed(me)) return { ok: false, msg: "Du sitzt im Knast!" };
+  const reqLvl = getCrimeReqLevel(crime);
+  if ((me.level || 1) < reqLvl) {
+    return { ok: false, msg: `Du benötigst mindestens Level ${reqLvl} für "${crime.name}"!` };
+  }
 
   if (crime.tool) {
     const hasInv = (me.inventory?.[crime.tool] || 0) > 0;
