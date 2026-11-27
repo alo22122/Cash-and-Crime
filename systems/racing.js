@@ -1,4 +1,4 @@
-// Street-Racing, Fahrzeug-Tuning & Pink-Slip-Rennen (Gewinner bekommt das Auto des Verlierers!)
+// Phase 3: Street-Racing & Fahrzeug-Tuning
 export const CARS = {
   civic: { id: "civic", name: "Street-Compact", cost: 2200, baseSpeed: 100 },
   muscle: { id: "muscle", name: "V8 Muscle", cost: 6800, baseSpeed: 135 },
@@ -13,7 +13,7 @@ export const TUNING_PARTS = {
 };
 
 export function calcCarPower(me) {
-  if (!me?.car) return 0;
+  if (!me.car) return 0;
   const base = CARS[me.car]?.baseSpeed || 100;
   const parts = me.carParts || {};
   let bonus = 0;
@@ -23,13 +23,13 @@ export function calcCarPower(me) {
   return base + bonus;
 }
 
-export function renderRacingView({ container, me, players, onBuyCar, onTuneCar, onRace, onPinkSlipRace }) {
+export function renderRacingView({ container, me, players, onBuyCar, onTuneCar, onRace }) {
   const carPower = calcCarPower(me);
   const disc = me.job === "mechanic" ? 0.7 : 1.0;
 
   let html = `
     <div class="card">
-      <h4>🏎️ Garage &amp; Fahrzeug-Tuning</h4>
+      <h4>🏎️ Garage & Fahrzeug-Tuning</h4>
       <p class="subtitle">Aktuelles Fahrzeug: <strong>${me.car ? CARS[me.car]?.name : "Keines"}</strong> (Power: <strong>${carPower}</strong>)</p>
       <div class="crime-grid">
         ${Object.values(CARS).map((c) => `
@@ -51,7 +51,7 @@ export function renderRacingView({ container, me, players, onBuyCar, onTuneCar, 
     </div>
 
     <div class="card">
-      <h4>🏁 Street-Races &amp; Pink-Slip-Duelle</h4>
+      <h4>🏁 Street-Races (gegen NPCs oder Mitschüler)</h4>
       <div class="btn-row">
         <button class="btn btn-primary btn-sm" id="btn-race-npc" ${!me.car ? "disabled" : ""}>Untergrund-Sprint (Einsatz: 500 €)</button>
       </div>
@@ -59,10 +59,7 @@ export function renderRacingView({ container, me, players, onBuyCar, onTuneCar, 
         ${Object.values(players || {}).filter((p) => p.uid !== me.uid && p.car).map((p) => `
           <div class="list-item">
             <div><strong>${p.name}</strong> · ${CARS[p.car]?.name} (Power ${calcCarPower(p)})</div>
-            <div class="btn-row">
-              <button class="btn btn-primary btn-sm btn-race-pvp" data-uid="${p.uid}" ${!me.car ? "disabled" : ""}>Geld-Rennen (1.000 €)</button>
-              <button class="btn btn-danger btn-sm btn-race-pink" data-uid="${p.uid}" ${!me.car ? "disabled" : ""}>🔥 Pink-Slip (um's Auto!)</button>
-            </div>
+            <button class="btn btn-danger btn-sm btn-race-pvp" data-uid="${p.uid}" ${!me.car ? "disabled" : ""}>Rennen fahren (1.000 €)</button>
           </div>
         `).join("")}
       </div>
@@ -75,5 +72,4 @@ export function renderRacingView({ container, me, players, onBuyCar, onTuneCar, 
   container.querySelectorAll(".btn-tune").forEach((b) => b.addEventListener("click", () => onTuneCar(b.dataset.part)));
   container.querySelector("#btn-race-npc")?.addEventListener("click", () => onRace(null));
   container.querySelectorAll(".btn-race-pvp").forEach((b) => b.addEventListener("click", () => onRace(b.dataset.uid)));
-  container.querySelectorAll(".btn-race-pink").forEach((b) => b.addEventListener("click", () => onPinkSlipRace(b.dataset.uid)));
 }

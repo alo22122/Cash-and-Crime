@@ -1,8 +1,4 @@
-// Admin-Kontrollzentrum mit PIN-Schutz (Standard-PIN: 2026)
-
-const ADMIN_PIN = "2026";
-let adminUnlocked = false;
-
+// Phase 4+6: Vollständiges Admin-Kontrollzentrum (Alles kontrollieren)
 export function renderAdminView({
   container,
   me,
@@ -13,32 +9,9 @@ export function renderAdminView({
   onResetTerritories,
   onResetDemo
 }) {
-  if (!adminUnlocked) {
-    container.innerHTML = `
-      <div class="card">
-        <h4>🔒 Admin-Kontrollzentrum (Geschützt)</h4>
-        <p class="subtitle">Bitte gib den Admin-PIN ein, um Spieler, Casino-Limits &amp; Territorien zu verwalten.</p>
-        <div class="btn-row">
-          <input id="admin-pin-input" type="password" placeholder="Admin-PIN (z. B. 2026)" />
-          <button class="btn btn-primary btn-sm" id="btn-unlock-admin">Entsperren</button>
-        </div>
-      </div>
-    `;
-    container.querySelector("#btn-unlock-admin")?.addEventListener("click", () => {
-      const val = container.querySelector("#admin-pin-input")?.value;
-      if (val === ADMIN_PIN) {
-        adminUnlocked = true;
-        renderAdminView({ container, me, players, casinoMaxBet, onSetCasinoLimit, onAdminUpdatePlayer, onResetTerritories, onResetDemo });
-      } else {
-        alert("Falscher Admin-PIN!");
-      }
-    });
-    return;
-  }
-
   container.innerHTML = `
     <div class="card">
-      <h4>🛡️ Admin-Kontrollzentrum (Entsperrt)</h4>
+      <h4>🛡️ Admin-Kontrollzentrum</h4>
       <p class="subtitle">Kontrolliere Casino-Limits, Stadt-Territorien, Spieler-Werte (Geld, Level, Energy, Nerve, Knast) oder setze die Demo-Season zurück.</p>
       <div class="btn-row" style="margin-bottom:0.75rem;">
         <button class="btn btn-ghost btn-sm btn-limit" data-limit="1000">Casino-Limit: 1.000 €</button>
@@ -56,7 +29,7 @@ export function renderAdminView({
         ${Object.values(players || {}).map((p) => `
           <div class="list-item" style="flex-direction:column;align-items:flex-start;gap:0.45rem;">
             <div>
-              <strong>${p.name}</strong> · Bargeld: <strong>${(p.cash || 0).toLocaleString("de-DE")} €</strong> · Lvl <strong>${p.level || 1}</strong> · Energy <strong>${p.energy ?? 100}</strong> · Nerve <strong>${p.nerve ?? 30}</strong>
+              <strong>${p.name}</strong> · Bargeld: <strong>${(p.cash || 0).toLocaleString("de-DE")} €</strong> · Lvl <strong>${p.level || 1}</strong> · Energy <strong>${p.energy ?? 100}/100</strong> · Nerve <strong>${p.nerve ?? 30}/30</strong>
               ${p.gangName ? `· Gang: <strong style="color:${p.gangColor || "#f5c451"}">${p.gangName}</strong>` : ""}
             </div>
             <div class="btn-row">

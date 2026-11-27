@@ -266,13 +266,6 @@ function startPassiveLoop() {
       laundered += canLaunder;
     }
 
-    // Stock Benefit Blocks (ab 10 Aktien pro Zielspieler gibt es Dividende)
-    for (const [targetUid, shares] of Object.entries(me.sharesOwned || {})) {
-      if (targetUid !== me.uid && shares >= 10) {
-        passiveIncome += Math.floor(shares / 10) * 150;
-      }
-    }
-
     const totalCleanGain = Math.round(passiveIncome + laundered);
     const heat = Math.max(0, (me.heat || 0) - 1);
 
@@ -581,30 +574,21 @@ function renderAll() {
   renderPvP(me);
   renderLeaderboard(me);
   const maxEn = me.gangUpgrades?.energy ? 110 : 100;
-  const maxNv = Math.min(100, 30 + Math.floor((me.crimesDone || 0) / 10) * 5);
-  const houseHappyMap = { basement: 100, apartment: 250, penthouse: 500, villa: 1500, island: 5000 };
-  const maxHap = houseHappyMap[me.housing || "basement"] || 100;
-
   const curEn = me.energy ?? 100;
   const curNv = me.nerve ?? 30;
-  const curHap = me.happy ?? maxHap;
   const curHp = me.hp ?? 100;
 
   const enEl = document.getElementById("hud-energy");
   if (enEl) enEl.textContent = `${curEn}/${maxEn}`;
   const nvEl = document.getElementById("hud-nerve");
-  if (nvEl) nvEl.textContent = `${curNv}/${maxNv}`;
-  const hapEl = document.getElementById("hud-happy");
-  if (hapEl) hapEl.textContent = `${curHap}/${maxHap}`;
+  if (nvEl) nvEl.textContent = `${curNv}/30`;
   const hpEl = document.getElementById("hud-hp");
   if (hpEl) hpEl.textContent = `${curHp}/100`;
 
   const barEn = document.getElementById("bar-energy");
   if (barEn) barEn.style.width = `${Math.min(100, Math.max(0, (curEn / maxEn) * 100))}%`;
   const barNv = document.getElementById("bar-nerve");
-  if (barNv) barNv.style.width = `${Math.min(100, Math.max(0, (curNv / maxNv) * 100))}%`;
-  const barHap = document.getElementById("bar-happy");
-  if (barHap) barHap.style.width = `${Math.min(100, Math.max(0, (curHap / maxHap) * 100))}%`;
+  if (barNv) barNv.style.width = `${Math.min(100, Math.max(0, (curNv / 30) * 100))}%`;
   const barHp = document.getElementById("bar-hp");
   if (barHp) barHp.style.width = `${Math.min(100, Math.max(0, curHp))}%`;
 
@@ -967,24 +951,17 @@ document.querySelector('[data-tab="torn"]')?.addEventListener("click", () => {
 
 boot();
 
-// Energy, Nerve (NNB) & Happy Regeneration alle 30 Sekunden
+// Energy & Nerve Regeneration (+5 Energy, +2 Nerve alle 30 Sekunden)
 setInterval(async () => {
   const me = getMe();
   if (!me || !state.uid) return;
   const maxEn = me.gangUpgrades?.energy ? 110 : 100;
-  const maxNv = Math.min(100, 30 + Math.floor((me.crimesDone || 0) / 10) * 5);
-  const houseHappyMap = { basement: 100, apartment: 250, penthouse: 500, villa: 1500, island: 5000 };
-  const maxHap = houseHappyMap[me.housing || "basement"] || 100;
-
   const curEn = me.energy ?? 100;
   const curNv = me.nerve ?? 30;
-  const curHap = me.happy ?? maxHap;
-
-  if (curEn < maxEn || curNv < maxNv || curHap < maxHap) {
+  if (curEn < maxEn || curNv < 30) {
     await updatePlayer(me.uid, {
-      energy: curEn < maxEn ? Math.min(maxEn, curEn + 5) : curEn,
-      nerve: curNv < maxNv ? Math.min(maxNv, curNv + 2) : curNv,
-      happy: curHap < maxHap ? Math.min(maxHap, curHap + 10) : curHap
+      energy: Math.min(maxEn, curEn + 5),
+      nerve: Math.min(30, curNv + 2)
     });
   }
 }, 30000);
