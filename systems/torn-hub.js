@@ -2,7 +2,7 @@
 import { updatePlayer, addEvent, resetDemoState, createMarketListing } from "../firebase-service.js";
 import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, AMMO_TYPES, WEAPON_MODS, WEAPON_RARITIES, MEDS, DRUGS, COUNTRIES } from "../data/catalog.js";
 import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp, getCrimeMinigameMode } from "./crimes.js";
-import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel } from "./economy.js";
+import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js";
 import { renderCombatView, GYMS, DRUG_COOLDOWN_MS, calcBattlePower, startTurnFight, getActiveFight, clearTurnFight } from "./combat.js";
 import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js";
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
@@ -452,6 +452,43 @@ export function renderTornHub({ getState, showToast, force = false }) {
         await updatePlayer(me.uid, { cryptoCoins: 0, cash: (me.cash || 0) + cashGain });
         showToast(`Coins für +${cashGain.toLocaleString("de-DE")} € verkauft!`, "ok");
       },
+      onCraftMaterial: async (mcId) => {
+        const mc = MATERIAL_CRAFTABLES.find((x) => x.id === mcId);
+        if (!mc) return;
+        if (getSkillLevel(me, "crafting") < mc.reqLvl) return showToast(`Benötigt Crafting Lvl ${mc.reqLvl}!`, "err");
+        const curEn = me.energy ?? 100;
+        if (curEn < 3) return showToast("3 Energy benötigt!", "err");
+        if (!canAffordRecipe(me, mc.recipe)) return showToast("Rohstoffe fehlen!", "err");
+        const { resources, intermediates } = consumeRecipe(me, mc.recipe);
+        const sk = addSkillXp(me, "crafting", 50);
+        const patch = { energy: curEn - 3, resources, intermediates, rpgSkills: sk.rpgSkills };
+        if (mc.type === "ammo") patch.ammo = { ...(me.ammo || {}), [mc.targetId]: (me.ammo?.[mc.targetId] || 0) + mc.qty };
+        if (mc.type === "med") patch.meds = { ...(me.meds || {}), [mc.targetId]: (me.meds?.[mc.targetId] || 0) + mc.qty };
+        if (mc.type === "equip") patch.loadout = { ...(me.loadout || {}), [mc.slot]: mc.targetId };
+        if (mc.type === "rig") patch.miningRigs = { ...(me.miningRigs || {}), [mc.targetId]: (me.miningRigs?.[mc.targetId] || 0) + mc.qty };
+        playSound("win");
+        await updatePlayer(me.uid, patch);
+        showToast(`⚒️ ${mc.name} aus Rohstoffen gecraftet! (+50 Crafting-XP)`, "ok");
+      },
+      onSellDrugNpc: async (drugId) => {
+        const d = DRUGS[drugId];
+        if (!d || (me.drugs?.[drugId] || 0) < 1) return;
+        const drugs = { ...(me.drugs || {}), [drugId]: me.drugs[drugId] - 1 };
+        const price = Math.round(d.cost * 0.85);
+        playSound("coin");
+        await updatePlayer(me.uid, { drugs, dirtyCash: (me.dirtyCash || 0) + price });
+        showToast(`💊 ${d.name} an Dealer verkauft (+${price} € Schwarzgeld)!`, "ok");
+      },
+      onSellDrugMarket: async (drugId) => {
+        const d = DRUGS[drugId];
+        if (!d || (me.drugs?.[drugId] || 0) < 1) return;
+        const drugs = { ...(me.drugs || {}), [drugId]: me.drugs[drugId] - 1 };
+        const price = Math.round(d.cost * 1.25);
+        await updatePlayer(me.uid, { drugs });
+        await createMarketListing({ sellerUid: me.uid, sellerName: me.name, itemKey: drugId, itemName: d.name, price });
+        playSound("coin");
+        showToast(`💊 ${d.name} für ${price} € auf den Marktplatz gestellt!`, "ok");
+      },
       onSellLoot: async (lootId) => {
         const item = LOOT_ITEMS[lootId];
         if ((me.loot?.[lootId] || 0) < 1) return;
@@ -678,6 +715,19 @@ export function renderTornHub({ getState, showToast, force = false }) {
           await updatePlayer(target.uid, { hospitalUntil: Date.now() + 300000 });
           await addEvent(`🏥 ${me.name} hat ${target.name} für 5 Min. ins Krankenhaus geschickt!`);
           showToast(`${target.name} liegt für 5 Min. im Krankenhaus!`, "ok");
+        } else if (outcome === "raid" && target) {
+          if (target.houseUpgrades?.guard) {
+            playSound("siren");
+            await addEvent(`🚨 ${me.name} versuchte bei ${target.name} einzubrechen, aber die Wach-Zentrale schlug Alarm!`);
+            showToast(`Einbruch abgewehrt! ${target.name} hat eine Wach-Zentrale!`, "err");
+            return;
+          }
+          const stealCash = Math.round((target.cash || 0) * 0.15) + 450;
+          const res = { ...(me.resources || {}), plants: (me.resources?.plants || 0) + 3, iron: (me.resources?.iron || 0) + 3 };
+          playSound("win");
+          await updatePlayer(me.uid, { cash: (me.cash || 0) + stealCash, resources: res, pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills });
+          await addEvent(`🏠 ${me.name} ist bei ${target.name} eingebrochen und hat Rohstoffe + ${stealCash} € geplündert!`);
+          showToast(`Haus-Einbruch geglückt! +${stealCash} €, +3 Pflanzen & +3 Eisen!`, "ok");
         } else {
           const newXp = (me.xp || 0) + 120;
           await updatePlayer(me.uid, { xp: newXp, level: Math.max(me.level || 1, calcLevelFromXp(newXp)), pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills });

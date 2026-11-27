@@ -1043,3 +1043,16 @@ setInterval(async () => {
     lastRegenAt: last + ticks * 120000
   });
 }, 15000);
+
+// Live-Aktienkurse mit Zufalls-Schwankungen & Crashs alle 45 Sekunden
+setInterval(() => {
+  for (const st of Object.values(CITY_STOCKS)) {
+    const r = Math.random();
+    let pct = 0.94 + Math.random() * 0.13; // -6% bis +7%
+    if (r < 0.06) pct = 0.75; // Markt-Crash (-25%)
+    else if (r > 0.94) pct = 1.22; // Boom (+22%)
+    st.price = Math.max(35, Math.round(st.price * pct));
+  }
+  const me = getMe();
+  if (me) renderStocks(me);
+}, 45000);

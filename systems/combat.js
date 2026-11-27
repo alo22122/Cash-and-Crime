@@ -129,7 +129,8 @@ export function renderCombatView({
             <div class="btn-row">
               <button class="btn btn-gold btn-sm btn-finish-fight" data-outcome="mug">💰 Ausrauben (bis 50% Bargeld)</button>
               <button class="btn btn-danger btn-sm btn-finish-fight" data-outcome="hosp">🏥 Krankenhaus (5 Min.)</button>
-              <button class="btn btn-primary btn-sm btn-finish-fight" data-outcome="leave">👋 Liegen lassen (+Bonus XP)</button>
+              <button class="btn btn-primary btn-sm btn-finish-fight" data-outcome="raid">🏠 Haus-Einbruch (Plündern)</button>
+              <button class="btn btn-ghost btn-sm btn-finish-fight" data-outcome="leave">👋 Liegen lassen (+Bonus XP)</button>
             </div>
           `
           : `
