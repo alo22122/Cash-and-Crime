@@ -1,29 +1,36 @@
-// Phase 3: 6 Legale Berufe mit Gehalt/Beförderung & Kurse (Education)
+// Berufe mit Working Stats (Manual Labor, Intelligence, Endurance) & Bildung (Education)
 export const JOBS = {
-  doctor: { id: "doctor", name: "Arzt", salary: 350, perk: "Gratis/schnellere Heilung" },
-  lawyer: { id: "lawyer", name: "Anwalt", salary: 420, perk: "-40% Kaution im Knast" },
-  hacker: { id: "hacker", name: "IT-Security / Hacker", salary: 460, perk: "+5% Crime-Erfolg" },
-  mechanic: { id: "mechanic", name: "Mechaniker", salary: 320, perk: "-30% Tuning-Kosten" },
-  advisor: { id: "advisor", name: "Finanzberater", salary: 480, perk: "+50% Bank-Zinsen" },
-  bouncer: { id: "bouncer", name: "Türsteher", salary: 300, perk: "+15% Defense-Bonus" }
+  doctor: { id: "doctor", name: "Arzt (Krankenhaus)", salary: 350, perk: "Gratis/schnellere Heilung", stat: "int" },
+  lawyer: { id: "lawyer", name: "Anwalt", salary: 420, perk: "-40% Kaution im Knast", stat: "int" },
+  hacker: { id: "hacker", name: "IT-Security / Hacker", salary: 460, perk: "+5% Crime-Erfolg", stat: "int" },
+  mechanic: { id: "mechanic", name: "Mechaniker", salary: 320, perk: "-30% Tuning-Kosten", stat: "man" },
+  advisor: { id: "advisor", name: "Finanzberater", salary: 480, perk: "+50% Bank-Zinsen", stat: "end" },
+  bouncer: { id: "bouncer", name: "Türsteher / Armee", salary: 300, perk: "+15% Defense-Bonus", stat: "man" }
 };
 
 export const COURSES = [
-  { id: "edu_finance", name: "BWL & Geldwäsche", cost: 2500, perk: "+10% passives Einkommen" },
-  { id: "edu_combat", name: "Taktisches Schießen", cost: 3200, perk: "+10% PvP-Schaden" },
-  { id: "edu_cyber", name: "Kryptografie", cost: 2800, perk: "+10% Crime-XP" },
-  { id: "edu_law", name: "Strafrecht-Tricks", cost: 3000, perk: "-15% Heat-Aufbau" }
+  { id: "edu_bio", name: "Biologie & Medizin", cost: 2500, perk: "+15% Med-Heilung & Blutabnahme" },
+  { id: "edu_sport", name: "Sportwissenschaft", cost: 3000, perk: "+10% Gym-Gains" },
+  { id: "edu_combat", name: "Waffen-Modifikation", cost: 3200, perk: "+10% PvP-Schaden" },
+  { id: "edu_cyber", name: "Informatik & Kryptografie", cost: 2800, perk: "+10% Crime-XP" },
+  { id: "edu_law", name: "Jura & Psychologie", cost: 3000, perk: "-15% Heat-Aufbau" }
 ];
 
 export function renderJobsView({ container, me, onTakeJob, onWorkShift, onTakeCourse }) {
   const currentJob = me.job ? JOBS[me.job] : null;
   const completedCourses = me.courses || [];
+  const ws = me.workingStats || { man: 10, int: 10, end: 10 };
 
   let html = `
     <div class="card">
-      <h4>💼 Legale Berufe & Karrieren</h4>
-      <p class="subtitle">Aktueller Job: <strong>${currentJob ? `${currentJob.name} (Rang ${me.jobRank || 1})` : "Arbeitslos"}</strong></p>
-      ${currentJob ? `<button class="btn btn-primary btn-sm" id="btn-work-shift">Schicht arbeiten (+${Math.round(currentJob.salary * (1 + ((me.jobRank || 1) - 1) * 0.25))} €)</button>` : ""}
+      <h4>💼 Legale Berufe &amp; Working Stats</h4>
+      <div class="resource-chips" style="margin-bottom:0.6rem;">
+        <span class="chip">Manual Labor: <strong>${ws.man}</strong></span>
+        <span class="chip">Intelligence: <strong>${ws.int}</strong></span>
+        <span class="chip">Endurance: <strong>${ws.end}</strong></span>
+      </div>
+      <p class="subtitle">Aktueller Job: <strong>${currentJob ? `${currentJob.name} (Rang ${Math.floor(me.jobRank || 1)})` : "Arbeitslos"}</strong></p>
+      ${currentJob ? `<button class="btn btn-primary btn-sm" id="btn-work-shift">Schicht arbeiten (+${Math.round(currentJob.salary * (1 + ((me.jobRank || 1) - 1) * 0.25))} € &amp; +Working Stats)</button>` : ""}
       <div class="crime-grid" style="margin-top:0.75rem;">
         ${Object.values(JOBS).map((j) => `
           <div class="crime-item">
@@ -36,7 +43,7 @@ export function renderJobsView({ container, me, onTakeJob, onWorkShift, onTakeCo
     </div>
 
     <div class="card">
-      <h4>🎓 Kurse & Weiterbildung (Education)</h4>
+      <h4>🎓 Bildung &amp; Kurse (Education)</h4>
       <div class="crime-grid">
         ${COURSES.map((c) => {
           const done = completedCourses.includes(c.id);

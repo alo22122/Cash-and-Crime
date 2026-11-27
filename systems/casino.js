@@ -1,4 +1,4 @@
-// Phase 4: Gedeckeltes Voll-Casino (Crash, Blackjack, Roulette, Slots, Würfel)
+// Gedeckeltes Voll-Casino (Würfel, Roulette, Blackjack, Slots, Quick-Crash & Russian Roulette)
 export const DEFAULT_CASINO_MAX_BET = 2500;
 
 export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BET, onPlayCasino }) {
@@ -12,11 +12,12 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
         </div>
       </div>
       <div class="btn-row">
-        <button class="btn btn-primary btn-sm btn-casino" data-game="dice">🎲 Würfel (2× bei 4–6)</button>
-        <button class="btn btn-primary btn-sm btn-casino" data-game="roulette">🎡 Roulette (Rot/Schwarz 2×)</button>
+        <button class="btn btn-primary btn-sm btn-casino" data-game="dice">🎲 Würfel (2×)</button>
+        <button class="btn btn-primary btn-sm btn-casino" data-game="roulette">🎡 Roulette (2×)</button>
         <button class="btn btn-primary btn-sm btn-casino" data-game="blackjack">🃏 Blackjack (2.1×)</button>
         <button class="btn btn-primary btn-sm btn-casino" data-game="slots">🎰 Slots (bis 5×)</button>
-        <button class="btn btn-danger btn-sm btn-casino" data-game="crash">📈 Quick-Crash (bis 3×)</button>
+        <button class="btn btn-gold btn-sm btn-casino" data-game="crash">📈 Quick-Crash (bis 3×)</button>
+        <button class="btn btn-danger btn-sm btn-casino" data-game="russian">🔫 Russian Roulette (1.8× oder Klinik!)</button>
       </div>
       <div id="casino-result" class="subtitle" style="margin-top:0.75rem;">Wähle ein Spiel und setze deinen Einsatz.</div>
     </div>
@@ -41,7 +42,7 @@ export function resolveCasinoGame(game, bet) {
     return { win, msg: `🎲 Gewürfelt: ${roll}. ${win > 0 ? `Gewinn: +${win} €!` : "Leider verloren."}` };
   }
   if (game === "roulette") {
-    const win = r < 0.48 ? bet * 2 : 0;
+    const win = r < 0.47 ? bet * 2 : 0;
     return { win, msg: `🎡 Roulette: ${win > 0 ? `Treffer! +${win} €!` : "Daneben."}` };
   }
   if (game === "blackjack") {
@@ -50,13 +51,20 @@ export function resolveCasinoGame(game, bet) {
   }
   if (game === "slots") {
     if (r < 0.08) return { win: bet * 5, msg: `🎰 JACKPOT 777! +${bet * 5} €!` };
-    if (r < 0.32) return { win: Math.round(bet * 2), msg: `🎰 Kleiner Gewinn! +${bet * 2} €!` };
+    if (r < 0.30) return { win: Math.round(bet * 2), msg: `🎰 Kleiner Gewinn! +${bet * 2} €!` };
     return { win: 0, msg: `🎰 Keine Kombination.` };
   }
   if (game === "crash") {
-    const mult = r < 0.4 ? 0 : Number((1.2 + Math.random() * 1.8).toFixed(2));
+    const mult = r < 0.42 ? 0 : Number((1.2 + Math.random() * 1.8).toFixed(2));
     const win = Math.round(bet * mult);
     return { win, msg: `📈 Crash: ${win > 0 ? `Ausstieg bei ${mult}× -> +${win} €!` : "Sofort gecrasht!"}` };
+  }
+  if (game === "russian") {
+    if (r < 1 / 6) {
+      return { win: 0, hospital: true, msg: `🔫 PENG! Du hast die Kugel erwischt und landest für 90s im Krankenhaus!` };
+    }
+    const win = Math.round(bet * 1.8);
+    return { win, msg: `🔫 *Klick* — Glück gehabt! +${win} €!` };
   }
   return { win: 0, msg: "Unbekanntes Spiel." };
 }
