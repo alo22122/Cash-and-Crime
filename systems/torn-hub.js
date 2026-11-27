@@ -34,10 +34,29 @@ function spendMoney(me, amount) {
 
 export function initTornHub({ getState, showToast }) {
   const subnav = document.getElementById("torn-subnav");
+  const syncFromHash = () => {
+    const h = window.location.hash.replace("#", "");
+    if (h && subnav?.querySelector(`.torn-sub-btn[data-sub="${h}"]`)) {
+      activeSub = h;
+      subnav.querySelectorAll(".torn-sub-btn").forEach((b) => {
+        const isAct = b.dataset.sub === activeSub;
+        b.classList.toggle("active", isAct);
+        b.classList.toggle("btn-primary", isAct);
+        b.classList.toggle("btn-ghost", !isAct);
+      });
+    }
+  };
+  syncFromHash();
+  window.addEventListener("hashchange", () => {
+    syncFromHash();
+    renderTornHub({ getState, showToast });
+  });
+
   if (subnav) {
     subnav.querySelectorAll(".torn-sub-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         activeSub = btn.dataset.sub;
+        window.location.hash = activeSub;
         subnav.querySelectorAll(".torn-sub-btn").forEach((b) => {
           b.classList.toggle("active", b === btn);
           b.classList.toggle("btn-primary", b === btn);

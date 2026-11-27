@@ -1068,3 +1068,16 @@ button, .btn, .tab-btn, input, select {
   font-size: 0.8rem;
   color: #9aa4b2;
 }
+
+/* === TORN-STYLE LAYOUT & HASH-ROUTING === */
+.torn-subnav {
+  background: #11151d;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 0.5rem;
+}
+.torn-sub-btn.active {
+  background: #f5c451 !important;
+  color: #0b0e14 !important;
+  font-weight: 700;
+}
