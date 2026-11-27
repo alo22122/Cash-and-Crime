@@ -1,4 +1,4 @@
-// Eigene Gangs (mit Organized Crimes, Gang-Kasse & Upgrades), 6 Häuser-Tiers (Max-Energy 100–150 + Haus-Upgrades) & Firmen (NPCs + Mitschüler)
+// Eigene Gangs (OCs, Kasse, Upgrades), Häuser-Interior mit wachsenden Raum-Slots (Plantage, Drogen-Labor, Vault, etc.) & Firmen
 
 export const GANG_COLORS = [
   { id: "red", name: "Rot", hex: "#ef4444" },
@@ -9,19 +9,30 @@ export const GANG_COLORS = [
 ];
 
 export const HOUSING_TIERS = [
-  { id: "basement", name: "Keller-Zimmer", cost: 0, vaultCap: 5000, maxEnergy: 100 },
-  { id: "apartment", name: "Apartment", cost: 8000, vaultCap: 25000, maxEnergy: 110 },
-  { id: "loft", name: "City-Loft", cost: 22000, vaultCap: 75000, maxEnergy: 120 },
-  { id: "penthouse", name: "Penthouse", cost: 65000, vaultCap: 200000, maxEnergy: 130 },
-  { id: "villa", name: "Luxus-Villa", cost: 250000, vaultCap: 1000000, maxEnergy: 140 },
-  { id: "island", name: "Privatinsel", cost: 10000000, vaultCap: 50000000, maxEnergy: 150 }
+  { id: "basement", name: "Keller-Zimmer", cost: 0, vaultCap: 5000, maxEnergy: 100, slots: 2 },
+  { id: "apartment", name: "Apartment", cost: 8000, vaultCap: 25000, maxEnergy: 110, slots: 3 },
+  { id: "loft", name: "City-Loft", cost: 22000, vaultCap: 75000, maxEnergy: 120, slots: 4 },
+  { id: "penthouse", name: "Penthouse", cost: 65000, vaultCap: 200000, maxEnergy: 130, slots: 5 },
+  { id: "villa", name: "Luxus-Villa", cost: 250000, vaultCap: 1000000, maxEnergy: 140, slots: 6 },
+  { id: "island", name: "Privatinsel", cost: 10000000, vaultCap: 50000000, maxEnergy: 150, slots: 8 }
 ];
 
-export const HOUSE_UPGRADES = [
-  { id: "vault", name: "Extra-Tresor (2× Vault-Kapazität)", cost: 5000 },
-  { id: "guard", name: "Wachpersonal (-30% Bargeld-Verlust bei PvP)", cost: 4500 },
-  { id: "doctor", name: "Haus-Arzt (+25 HP Sofort-Heilung)", cost: 6000 },
-  { id: "airstrip", name: "Privat-Landebahn (Gratis & -35% Flugzeit)", cost: 18000 }
+export const HOUSE_ROOMS = [
+  { id: "vault", name: "🔒 Tresor-Raum", cost: 5000, desc: "Verdoppelt deine Vault-Kapazität" },
+  { id: "guard", name: "🛡️ Wach-Zentrale", cost: 4500, desc: "-30% Bargeld-Verlust bei PvP" },
+  { id: "doctor", name: "🏥 Privat-Klinik", cost: 6000, desc: "Gratis +25 HP Heilung pro Besuch" },
+  { id: "plantation", name: "🌿 Drogen-Plantage", cost: 3800, desc: "Züchtet Pflanzen für das Labor" },
+  { id: "druglab", name: "🧪 Drogen-Labor", cost: 7200, desc: "Craftet Pflanzen + Chemikalien zu Drogen" },
+  { id: "armory", name: "🔫 Waffen-Kammer", cost: 5500, desc: "+10% Kampfkraft durch Pflege" },
+  { id: "airstrip", name: "✈️ Privat-Landebahn", cost: 18000, desc: "Gratis Flüge & -35% Flugzeit" }
+];
+
+export const DRUG_RECIPES = [
+  { id: "weed", name: "Gras", plants: 3, chemicals: 1 },
+  { id: "speed", name: "Speed", plants: 2, chemicals: 3 },
+  { id: "ecstasy", name: "Ecstasy", plants: 3, chemicals: 4 },
+  { id: "coke", name: "Koks", plants: 5, chemicals: 4 },
+  { id: "xanax", name: "Xanax", plants: 4, chemicals: 6 }
 ];
 
 export const COMPANIES = {
@@ -48,6 +59,9 @@ export function renderFactionsAndEmpireView({
   onStartOrganizedCrime,
   onBuyHousing,
   onBuyHouseUpgrade,
+  onHarvestPlantation,
+  onCraftDrug,
+  onHouseHeal,
   onVaultTransfer,
   onBuyCompany,
   onUpgradeCompany,
@@ -57,6 +71,11 @@ export function renderFactionsAndEmpireView({
   const house = HOUSING_TIERS.find((h) => h.id === (me.housing || "basement")) || HOUSING_TIERS[0];
   const vaultCap = house.vaultCap * (me.houseUpgrades?.vault ? 2 : 1);
   const others = Object.values(players || {}).filter((p) => p.uid !== me.uid);
+
+  const installedRooms = HOUSE_ROOMS.filter((r) => Boolean(me.houseUpgrades?.[r.id]));
+  const availableRooms = HOUSE_ROOMS.filter((r) => !me.houseUpgrades?.[r.id]);
+  const usedSlots = installedRooms.length;
+  const maxSlots = house.slots;
 
   const gangMap = {};
   for (const p of Object.values(players || {})) {
@@ -75,16 +94,16 @@ export function renderFactionsAndEmpireView({
         ? `
           <div class="btn-row" style="margin-bottom:0.6rem;">
             <button class="btn btn-primary btn-sm" id="btn-gang-donate">1.000 € in Gang-Kasse</button>
-            <button class="btn btn-gold btn-sm" id="btn-gang-oc">🔫 Organized Crime starten (-10 Nerve · +2.000–5.000 € in Kasse)</button>
-            <button class="btn btn-ghost btn-sm" id="btn-gang-upg-energy" ${(me.gangUpgrades?.energy) ? "disabled" : ""}>Upgrade: +10 Max-Energy (3.000 €)</button>
-            <button class="btn btn-ghost btn-sm" id="btn-gang-upg-crime" ${(me.gangUpgrades?.crime) ? "disabled" : ""}>Upgrade: +10% Crime-Cash (4.000 €)</button>
+            <button class="btn btn-gold btn-sm" id="btn-gang-oc">🔫 Organized Crime (-10 Nerve)</button>
+            <button class="btn btn-ghost btn-sm" id="btn-gang-upg-energy" ${(me.gangUpgrades?.energy) ? "disabled" : ""}>+10 Max-Energy (3.000 €)</button>
+            <button class="btn btn-ghost btn-sm" id="btn-gang-upg-crime" ${(me.gangUpgrades?.crime) ? "disabled" : ""}>+10% Crime-Cash (4.000 €)</button>
             <button class="btn btn-danger btn-sm" id="btn-leave-gang">Verlassen</button>
           </div>
           <p class="subtitle">Gang-Kasse: <strong>${(me.gangBank || 0).toLocaleString("de-DE")} €</strong></p>
         `
         : `
           <div class="btn-row" style="margin-top:0.5rem;">
-            <input id="new-gang-name" type="text" maxlength="20" placeholder="Gang-Name (z. B. Shadow Kings)" style="flex:1;min-width:160px;" />
+            <input id="new-gang-name" type="text" maxlength="20" placeholder="Gang-Name" style="flex:1;min-width:160px;" />
             <select id="new-gang-color">${GANG_COLORS.map((c) => `<option value="${c.hex}">${c.name}</option>`).join("")}</select>
             <button class="btn btn-primary btn-sm" id="btn-create-gang">Gang gründen (1.000 €)</button>
           </div>
@@ -102,31 +121,72 @@ export function renderFactionsAndEmpireView({
     </div>
 
     <div class="card">
-      <h4>🏰 Häuser (Bessere Häuser = Mehr Max-Energy!) &amp; Haus-Upgrades</h4>
-      <p class="subtitle">Aktuell: <strong>${house.name}</strong> (Max-Energy: <strong>${house.maxEnergy}</strong>) · Tresor: <strong>${(me.vault || 0).toLocaleString("de-DE")} / ${vaultCap.toLocaleString("de-DE")} €</strong></p>
-      <div class="btn-row" style="margin-bottom:0.6rem;">
+      <h4>🏠 Dein Haus-Innenraum: ${house.name} (${usedSlots}/${maxSlots} Raum-Slots belegt · Max-Energy: ${house.maxEnergy})</h4>
+      <p class="subtitle">Tresor: <strong>${(me.vault || 0).toLocaleString("de-DE")} / ${vaultCap.toLocaleString("de-DE")} €</strong> · Pflanzen: <strong>${me.resources?.plants || 0}g</strong> · Chemikalien: <strong>${me.resources?.chemicals || 0}L</strong></p>
+      <div class="btn-row" style="margin-bottom:0.75rem;">
         <button class="btn btn-primary btn-sm" id="btn-vault-dep">1.000 € in Tresor</button>
         <button class="btn btn-ghost btn-sm" id="btn-vault-wd">1.000 € aus Tresor</button>
       </div>
-      <div class="crime-grid" style="margin-bottom:0.75rem;">
-        ${HOUSING_TIERS.map((h) => `
-          <div class="crime-item">
-            <div class="crime-top"><strong>${h.name}</strong><span class="badge">Max-Energy ${h.maxEnergy}</span></div>
-            <div class="crime-meta"><span>Vault: ${h.vaultCap.toLocaleString("de-DE")} €</span></div>
-            <button class="btn btn-ghost btn-sm btn-buy-house" data-house="${h.id}" ${house.id === h.id ? "disabled" : ""}>${house.id === h.id ? "Aktiv" : `${h.cost.toLocaleString("de-DE")} €`}</button>
+
+      <div class="crime-grid" style="margin-bottom:0.85rem;">
+        ${Array.from({ length: maxSlots }, (_, idx) => {
+          const room = installedRooms[idx];
+          if (room) {
+            let actionBtn = "";
+            if (room.id === "plantation") {
+              actionBtn = `<button class="btn btn-primary btn-sm" id="btn-harvest-plant">🌿 Ernten (-5 Energy)</button>`;
+            } else if (room.id === "doctor") {
+              actionBtn = `<button class="btn btn-primary btn-sm" id="btn-house-heal">🏥 Gratis Heilen (+25 HP)</button>`;
+            }
+            return `
+              <div class="crime-item" style="border:1px solid #f5c451;">
+                <div class="crime-top"><strong>Raum #${idx + 1}: ${room.name}</strong><span class="badge">Aktiv</span></div>
+                <div class="crime-meta"><span>${room.desc}</span></div>
+                ${actionBtn}
+              </div>
+            `;
+          }
+          return `
+            <div class="crime-item" style="border:1px dashed rgba(255,255,255,0.2);">
+              <div class="crime-top"><strong>Raum #${idx + 1}: Leer</strong><span class="badge">Freier Slot</span></div>
+              <div class="crime-meta"><span>Wähle unten einen Raum zum Einbauen!</span></div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+
+      ${me.houseUpgrades?.druglab ? `
+        <div class="card" style="background:rgba(168,85,247,0.08);border-color:rgba(168,85,247,0.35);">
+          <h4>🧪 Drogen-Labor (Pflanzen + Chemikalien → Drogen craften)</h4>
+          <div class="btn-row">
+            ${DRUG_RECIPES.map((r) => {
+              const ok = (me.resources?.plants || 0) >= r.plants && (me.resources?.chemicals || 0) >= r.chemicals;
+              return `<button class="btn btn-gold btn-sm btn-craft-drug" data-id="${r.id}" ${!ok ? "disabled" : ""}>${r.name} (${r.plants}g Pfl. + ${r.chemicals}L Chem.)</button>`;
+            }).join("")}
           </div>
+        </div>
+      ` : ""}
+
+      <h4 style="margin-top:0.5rem;">🔨 Räume einbauen (Freie Slots: ${Math.max(0, maxSlots - usedSlots)})</h4>
+      <div class="btn-row" style="margin-bottom:0.85rem;">
+        ${availableRooms.map((r) => `
+          <button class="btn btn-gold btn-sm btn-house-upg" data-id="${r.id}" ${usedSlots >= maxSlots ? "disabled" : ""}>➕ ${r.name} (${r.cost.toLocaleString("de-DE")} €)</button>
         `).join("")}
       </div>
-      <div class="btn-row">
-        ${HOUSE_UPGRADES.map((u) => {
-          const owned = Boolean(me.houseUpgrades?.[u.id]);
-          return `<button class="btn btn-gold btn-sm btn-house-upg" data-id="${u.id}" ${owned ? "disabled" : ""}>${owned ? `✅ ${u.name}` : `➕ ${u.name} (${u.cost.toLocaleString("de-DE")} €)`}</button>`;
-        }).join("")}
+
+      <h4>🏡 Größeres Haus kaufen (Mehr Raum-Slots &amp; Max-Energy!)</h4>
+      <div class="crime-grid">
+        ${HOUSING_TIERS.map((h) => `
+          <div class="crime-item">
+            <div class="crime-top"><strong>${h.name}</strong><span class="badge">${h.slots} Slots · ${h.maxEnergy} Energy</span></div>
+            <button class="btn btn-ghost btn-sm btn-buy-house" data-house="${h.id}" ${house.id === h.id ? "disabled" : ""}>${house.id === h.id ? "Bewohnt" : `${h.cost.toLocaleString("de-DE")} €`}</button>
+          </div>
+        `).join("")}
       </div>
     </div>
 
     <div class="card">
-      <h4>🏢 Firmen (Lvl 1–5) — NPCs &amp; Mitschüler anstellen (+20% Ertrag/Mitarbeiter)</h4>
+      <h4>🏢 Firmen (Lvl 1–5) — NPCs &amp; Mitschüler anstellen</h4>
       <div class="crime-grid">
         ${Object.values(COMPANIES).map((c) => {
           const lvl = me.companies?.[c.id] || 0;
@@ -149,7 +209,7 @@ export function renderFactionsAndEmpireView({
       ${others.length > 0 ? `
         <div class="btn-row" style="margin-top:0.75rem;">
           <select id="hire-classmate-uid">${others.map((p) => `<option value="${p.uid}">${p.name}</option>`).join("")}</select>
-          <button class="btn btn-gold btn-sm" id="btn-hire-classmate">Mitschüler als Mitarbeiter anwerben (1.000 € Bonus)</button>
+          <button class="btn btn-gold btn-sm" id="btn-hire-classmate">Mitschüler anwerben (1.000 €)</button>
         </div>
       ` : ""}
     </div>
@@ -172,6 +232,9 @@ export function renderFactionsAndEmpireView({
   container.querySelector("#btn-vault-wd")?.addEventListener("click", () => onVaultTransfer(-1000));
   container.querySelectorAll(".btn-buy-house").forEach((b) => b.addEventListener("click", () => onBuyHousing(b.dataset.house)));
   container.querySelectorAll(".btn-house-upg").forEach((b) => b.addEventListener("click", () => onBuyHouseUpgrade(b.dataset.id)));
+  container.querySelector("#btn-harvest-plant")?.addEventListener("click", () => onHarvestPlantation());
+  container.querySelector("#btn-house-heal")?.addEventListener("click", () => onHouseHeal());
+  container.querySelectorAll(".btn-craft-drug").forEach((b) => b.addEventListener("click", () => onCraftDrug(b.dataset.id)));
   container.querySelectorAll(".btn-buy-comp").forEach((b) => b.addEventListener("click", () => onBuyCompany(b.dataset.comp)));
   container.querySelectorAll(".btn-upg-comp").forEach((b) => b.addEventListener("click", () => onUpgradeCompany(b.dataset.comp)));
   container.querySelectorAll(".btn-hire-npc").forEach((b) => b.addEventListener("click", () => onHireCompanyNpc(b.dataset.comp)));

@@ -7,7 +7,7 @@ import { renderCombatView, GYMS, DRUG_COOLDOWN_MS, calcBattlePower, startTurnFig
 import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js";
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
 import { renderRacingView, CARS, TUNING_PARTS, calcCarPower } from "./racing.js";
-import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_UPGRADES, COMPANIES, getHouseMaxEnergy } from "./factions.js";
+import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js";
 import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js";
 import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET } from "./casino.js";
 import { renderSocialView } from "./social.js";
@@ -811,18 +811,37 @@ export function renderTornHub({ getState, showToast, force = false }) {
       container,
       me,
       onTakeJob: async (jobId) => {
+        const j = JOBS[jobId];
+        if (!j) return;
+        if (j.reqCourse && !(me.courses || []).includes(j.reqCourse)) {
+          return showToast("Du musst zuerst den benötigten Kurs abschließen!", "err");
+        }
         await updatePlayer(me.uid, { job: jobId, jobRank: 1 });
-        showToast(`Neuer Beruf: ${JOBS[jobId].name}!`, "ok");
+        showToast(`Neuer Beruf: ${j.name}!`, "ok");
       },
       onWorkShift: async () => {
         const j = JOBS[me.job];
         if (!j) return;
-        const pay = Math.round(j.salary * (1 + ((me.jobRank || 1) - 1) * 0.25));
-        const ws = { man: 10, int: 10, end: 10, ...(me.workingStats || {}) };
-        ws[j.stat || "end"] += 3;
-        playSound("coin");
-        await updatePlayer(me.uid, { cash: (me.cash || 0) + pay, jobRank: Math.min(5, (me.jobRank || 1) + 0.2), workingStats: ws });
-        showToast(`Schicht beendet: +${pay} € & +3 Working Stats!`, "ok");
+        const curEn = me.energy ?? 100;
+        if (curEn < 10) return showToast("Nicht genug Energy (10 benötigt)!", "err");
+        openSkillChallenge({
+          title: `Arbeitsschicht: ${j.name} (-10 Energy)`,
+          difficulty: 1,
+          mode: "code",
+          onSuccess: async () => {
+            const pay = Math.round(j.salary * (1 + ((me.jobRank || 1) - 1) * 0.25));
+            const ws = { man: 10, int: 10, end: 10, ...(me.workingStats || {}) };
+            ws[j.stat || "end"] += 3;
+            playSound("coin");
+            await updatePlayer(me.uid, { energy: curEn - 10, cash: (me.cash || 0) + pay, jobRank: Math.min(5, (me.jobRank || 1) + 0.2), workingStats: ws });
+            showToast(`Schicht beendet: +${pay} € & +3 Working Stats! (-10 Energy)`, "ok");
+          },
+          onFail: async () => {
+            playSound("fail");
+            await updatePlayer(me.uid, { energy: curEn - 10 });
+            showToast("Schicht verpatzt! -10 Energy, kein Lohn.", "err");
+          }
+        });
       },
       onStartCourse: async (courseId) => {
         const c = COURSES.find((x) => x.id === courseId);
@@ -948,14 +967,61 @@ export function renderTornHub({ getState, showToast, force = false }) {
         showToast(`${h.name} gekauft! (Max-Energy: ${h.maxEnergy})`, "ok");
       },
       onBuyHouseUpgrade: async (upgId) => {
-        const u = HOUSE_UPGRADES.find((x) => x.id === upgId);
+        const u = HOUSE_ROOMS.find((x) => x.id === upgId);
         if (!u) return;
+        const house = HOUSING_TIERS.find((h) => h.id === (me.housing || "basement")) || HOUSING_TIERS[0];
+        const used = HOUSE_ROOMS.filter((r) => Boolean(me.houseUpgrades?.[r.id])).length;
+        if (used >= house.slots) return showToast(`Alle ${house.slots} Raum-Slots belegt! Kaufe ein größeres Haus.`, "err");
         const spent = spendMoney(me, u.cost);
         if (!spent) return showToast("Nicht genug Geld!", "err");
         const houseUpgrades = { ...(me.houseUpgrades || {}), [upgId]: true };
         playSound("win");
         await updatePlayer(me.uid, { ...spent, houseUpgrades });
-        showToast(`Haus-Upgrade "${u.name}" gekauft!`, "ok");
+        showToast(`Raum "${u.name}" eingebaut!`, "ok");
+      },
+      onHarvestPlantation: async () => {
+        const curEn = me.energy ?? 100;
+        if (curEn < 5) return showToast("5 Energy benötigt!", "err");
+        openSkillChallenge({
+          title: "Plantage ernten (-5 Energy)",
+          difficulty: 1,
+          mode: "timing",
+          onSuccess: async () => {
+            const qty = 3 + Math.floor(Math.random() * 4);
+            const resources = { ...(me.resources || {}), plants: (me.resources?.plants || 0) + qty };
+            playSound("coin");
+            await updatePlayer(me.uid, { energy: curEn - 5, resources });
+            showToast(`🌿 +${qty}g Pflanzen geerntet!`, "ok");
+          },
+          onFail: async () => {
+            playSound("fail");
+            await updatePlayer(me.uid, { energy: curEn - 5 });
+            showToast("Ernte vertrocknet! -5 Energy.", "err");
+          }
+        });
+      },
+      onCraftDrug: async (drugId) => {
+        const rec = DRUG_RECIPES.find((r) => r.id === drugId);
+        if (!rec) return;
+        if ((me.resources?.plants || 0) < rec.plants || (me.resources?.chemicals || 0) < rec.chemicals) {
+          return showToast("Nicht genug Pflanzen oder Chemikalien!", "err");
+        }
+        const resources = {
+          ...(me.resources || {}),
+          plants: me.resources.plants - rec.plants,
+          chemicals: me.resources.chemicals - rec.chemicals
+        };
+        const qty = me.job === "chemist" ? 2 : 1;
+        const drugs = { ...(me.drugs || {}), [drugId]: (me.drugs?.[drugId] || 0) + qty };
+        playSound("win");
+        await updatePlayer(me.uid, { resources, drugs });
+        showToast(`🧪 ${qty}× ${rec.name} im Drogen-Labor hergestellt!`, "ok");
+      },
+      onHouseHeal: async () => {
+        const hp = Math.min(100, (me.hp ?? 100) + 25);
+        playSound("win");
+        await updatePlayer(me.uid, { hp, hospitalUntil: 0 });
+        showToast(`🏥 Haus-Arzt: HP auf ${hp}/100 geheilt!`, "ok");
       },
       onVaultTransfer: async (delta) => {
         if (delta > 0) {

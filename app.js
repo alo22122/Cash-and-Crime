@@ -770,11 +770,34 @@ function renderMarket() {
   }
 }
 
+const stockHistory = {};
+
+function renderStockSparkline(key, price) {
+  if (!stockHistory[key]) {
+    stockHistory[key] = Array.from({ length: 10 }, (_, i) => Math.max(20, Math.round(price * (0.92 + Math.sin(i + key.length) * 0.06))));
+  }
+  const hist = stockHistory[key];
+  if (hist[hist.length - 1] !== price) {
+    hist.push(price);
+    if (hist.length > 14) hist.shift();
+  }
+  const min = Math.min(...hist);
+  const max = Math.max(...hist);
+  const span = Math.max(1, max - min);
+  const pts = hist.map((v, i) => {
+    const x = Math.round((i / Math.max(1, hist.length - 1)) * 96);
+    const y = Math.round(24 - ((v - min) / span) * 20);
+    return `${x},${y}`;
+  }).join(" ");
+  const up = hist[hist.length - 1] >= hist[0];
+  return `<svg width="96" height="28" viewBox="0 0 96 28" style="vertical-align:middle;margin-right:8px;"><polyline fill="none" stroke="${up ? "#22c55e" : "#ef4444"}" stroke-width="2" points="${pts}" /></svg>`;
+}
+
 function renderStocks(me) {
   const list = document.getElementById("stocks-list");
   list.innerHTML = "";
 
-  // Fiktive Stadt-Aktien (mit Benefit Blocks ab 10 Aktien)
+  // Fiktive Stadt-Aktien (mit Kurs-Graph & Benefit Blocks ab 10 Aktien)
   for (const st of Object.values(CITY_STOCKS)) {
     const owned = me.cityShares?.[st.id] || 0;
     const blocks = Math.floor(owned / 10);
@@ -783,7 +806,7 @@ function renderStocks(me) {
     row.innerHTML = `
       <div class="row-info">
         <strong>📈 ${st.name} (${st.id}) ${blocks > 0 ? `<span class="tag tag-gold">${blocks}× Benefit Block (+${blocks * st.dividend} €)</span>` : ""}</strong>
-        <span class="mono">Kurs: ${fmt(st.price)} · Deine Aktien: ${owned} (Benefit ab 10×)</span>
+        <span class="mono">${renderStockSparkline(st.id, st.price)}Kurs: ${fmt(st.price)} · Deine Aktien: ${owned} (Benefit ab 10×)</span>
       </div>
       <div class="inline-form">
         <button class="btn btn-primary btn-sm" data-cact="buy5">+5 Kaufen</button>
@@ -824,7 +847,7 @@ function renderStocks(me) {
           ${target.name} ${isMe ? "(Du)" : ""}
           ${hasControl ? '<span class="tag tag-gold">&gt;50% KONTROLLE</span>' : ""}
         </strong>
-        <span class="mono">Kurs: ${fmt(target.stockPrice || 100)} / Aktie · Deine Anteile: ${myShares}/100</span>
+        <span class="mono">${renderStockSparkline(target.uid, target.stockPrice || 100)}Kurs: ${fmt(target.stockPrice || 100)} / Aktie · Deine Anteile: ${myShares}/100</span>
       </div>
       <div class="inline-form">
         <button class="btn btn-primary btn-sm" data-act="buy5">+5 Kaufen</button>
