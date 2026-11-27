@@ -14,7 +14,7 @@ import { renderSocialView } from "./social.js";
 import { renderAdminView } from "./admin.js";
 import { openSkillChallenge } from "./skill-challenge.js";
 import { renderTutorialBanner } from "./tutorial.js";
-import { renderCityMapView, shiftTerritory } from "./city-map.js";
+import { renderCityMapView, conquerDistrictForGang, resetAllTerritories } from "./city-map.js";
 import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
 import { renderExtrasView } from "./extras.js";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
@@ -141,6 +141,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
       job: me.job,
       car: me.car,
       faction: me.faction,
+      gangName: me.gangName,
       housing: me.housing,
       companies: me.companies,
       missions: me.claimedMissions,
@@ -163,14 +164,14 @@ export function renderTornHub({ getState, showToast, force = false }) {
         if (btn) btn.click();
       },
       onContestDistrict: async (distId) => {
-        if (!me.faction) return showToast("Tritt erst einem Kartell unter 'Kartelle & Imperium' bei!", "err");
+        if (!me.gangName) return showToast("Gründe oder tritt erst einer Gang unter 'Kartelle & Imperium' bei!", "err");
         const curEn = me.energy ?? 100;
         if (curEn < 10) return showToast("Nicht genug Energy (10 benötigt)!", "err");
-        shiftTerritory(distId, me.faction, 8);
+        conquerDistrictForGang(distId, me.gangName, me.gangColor || "#ef4444");
         playSound("win");
         await updatePlayer(me.uid, { energy: curEn - 10 });
-        await addEvent(`🏴‍☠️ ${me.name} kämpft um Bezirk ${distId} (-10 Energy)!`);
-        showToast("Gang-Einfluss um +8% verschoben!", "ok");
+        await addEvent(`🏴‍☠️ ${me.name} (${me.gangName}) kämpft um Bezirk ${distId}!`);
+        showToast(`Einfluss für ${me.gangName} verschoben! (-10 Energy)`, "ok");
         renderTornHub({ getState, showToast, force: true });
       }
     });
@@ -553,16 +554,21 @@ export function renderTornHub({ getState, showToast, force = false }) {
     renderFactionsAndEmpireView({
       container,
       me,
-      onJoinFaction: async (facId) => {
-        await updatePlayer(me.uid, { faction: facId });
-        showToast(`Kartell beigetreten!`, "ok");
+      players: st.players,
+      onCreateGang: async (gangName, gangColor) => {
+        const spent = spendMoney(me, 1000);
+        if (!spent) return showToast("1.000 € Gründungskosten benötigt!", "err");
+        await updatePlayer(me.uid, { ...spent, gangName, gangColor, faction: gangName });
+        await addEvent(`🏴‍☠️ ${me.name} hat die Gang "${gangName}" gegründet!`);
+        showToast(`Gang "${gangName}" gegründet!`, "ok");
       },
-      onCaptureDistrict: async (distId) => {
-        const spent = spendMoney(me, 2500);
-        if (!spent) return showToast("2.500 € benötigt!", "err");
-        await updatePlayer(me.uid, { ...spent, cash: (spent.cash || 0) + 300 });
-        await addEvent(`🏴‍☠️ ${me.name} hat das Stadtviertel ${distId} für sein Kartell beansprucht!`);
-        showToast(`Viertel erobert!`, "ok");
+      onJoinGang: async (gangName, gangColor) => {
+        await updatePlayer(me.uid, { gangName, gangColor, faction: gangName });
+        showToast(`Du bist "${gangName}" beigetreten!`, "ok");
+      },
+      onLeaveGang: async () => {
+        await updatePlayer(me.uid, { gangName: null, gangColor: null, faction: null });
+        showToast("Gang verlassen.", "ok");
       },
       onBuyHousing: async (houseId) => {
         const h = HOUSING_TIERS.find((x) => x.id === houseId);
@@ -725,13 +731,23 @@ export function renderTornHub({ getState, showToast, force = false }) {
       onSetCasinoLimit: (lim) => {
         casinoMaxBet = lim;
         showToast(`Casino-Limit auf ${lim} € gesetzt.`, "ok");
-        renderTornHub({ getState, showToast });
+        renderTornHub({ getState, showToast, force: true });
       },
-      onGiveBonus: async (uid, amt) => {
+      onAdminUpdatePlayer: async (uid, act) => {
         const p = st.players[uid];
         if (!p) return;
-        await updatePlayer(uid, { cash: (p.cash || 0) + amt });
-        showToast(`+${amt} € an ${p.name} vergeben.`, "ok");
+        if (act === "cash5k") await updatePlayer(uid, { cash: (p.cash || 0) + 5000 });
+        if (act === "lvl1") await updatePlayer(uid, { level: (p.level || 1) + 1 });
+        if (act === "refill") await updatePlayer(uid, { energy: 100, nerve: 30, hp: 100 });
+        if (act === "free") await updatePlayer(uid, { jailUntil: 0, hospitalUntil: 0 });
+        if (act === "jail") await updatePlayer(uid, { jailUntil: Date.now() + 60000 });
+        if (act === "wipe") await updatePlayer(uid, { cash: 0, bank: 0, dirtyCash: 0 });
+        showToast(`Admin-Aktion "${act}" für ${p.name} ausgeführt!`, "ok");
+      },
+      onResetTerritories: () => {
+        resetAllTerritories();
+        showToast("Alle Stadtbezirke zurückgesetzt!", "ok");
+        renderTornHub({ getState, showToast, force: true });
       },
       onResetDemo: () => {
         resetDemoState();

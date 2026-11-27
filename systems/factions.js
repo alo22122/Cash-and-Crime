@@ -1,14 +1,11 @@
-// Phase 3: Kartelle, eigene Syndikate, Stadtviertel-Eroberung, Immobilien-Vaults & Firmen (Lvl 1–5)
-export const FACTIONS = {
-  red_dragon: { id: "red_dragon", name: "Red Dragon Kartell", perk: "+10% Schmuggel-Gewinn" },
-  iron_syndicate: { id: "iron_syndicate", name: "Iron Syndicate", perk: "+10% Kampf-Power" }
-};
+// Phase 3+6: Eigene Gangs/Syndikate (jeder kann eine Gang gründen), Stadtviertel, Immobilien-Vaults & Firmen (Lvl 1–5)
 
-export const DISTRICTS = [
-  { id: "harbor", name: "Hafen", bonus: "+150 €/Tick" },
-  { id: "bank_district", name: "Bankenviertel", bonus: "+300 €/Tick" },
-  { id: "industrial", name: "Industriegebiet", bonus: "+200 €/Tick" },
-  { id: "blackmarket", name: "Schwarzmarkt", bonus: "+250 €/Tick" }
+export const GANG_COLORS = [
+  { id: "red", name: "Rot", hex: "#ef4444" },
+  { id: "blue", name: "Blau", hex: "#3b82f6" },
+  { id: "purple", name: "Lila", hex: "#a855f7" },
+  { id: "green", name: "Grün", hex: "#22c55e" },
+  { id: "gold", name: "Gold", hex: "#f5c451" }
 ];
 
 export const HOUSING_TIERS = [
@@ -29,8 +26,10 @@ export const COMPANIES = {
 export function renderFactionsAndEmpireView({
   container,
   me,
-  onJoinFaction,
-  onCaptureDistrict,
+  players,
+  onCreateGang,
+  onJoinGang,
+  onLeaveGang,
   onBuyHousing,
   onVaultTransfer,
   onBuyCompany,
@@ -38,27 +37,47 @@ export function renderFactionsAndEmpireView({
 }) {
   const house = HOUSING_TIERS.find((h) => h.id === (me.housing || "basement")) || HOUSING_TIERS[0];
 
+  // Alle existierenden Gangs aus allen Spielern sammeln
+  const gangMap = {};
+  for (const p of Object.values(players || {})) {
+    if (p.gangName) {
+      if (!gangMap[p.gangName]) {
+        gangMap[p.gangName] = { name: p.gangName, color: p.gangColor || "#ef4444", members: [] };
+      }
+      gangMap[p.gangName].members.push(p.name);
+    }
+  }
+  const existingGangs = Object.values(gangMap);
+
   let html = `
     <div class="card">
-      <h4>🏴‍☠️ Kartelle & Stadtviertel</h4>
-      <p class="subtitle">Dein Kartell: <strong>${me.faction ? (FACTIONS[me.faction]?.name || me.faction) : "Keines"}</strong></p>
-      <div class="btn-row">
-        ${Object.values(FACTIONS).map((f) => `
-          <button class="btn btn-ghost btn-sm btn-join-fac" data-fac="${f.id}" ${me.faction === f.id ? "disabled" : ""}>${f.name} (${f.perk})</button>
-        `).join("")}
-      </div>
-      <div class="crime-grid" style="margin-top:0.75rem;">
-        ${DISTRICTS.map((d) => `
-          <div class="crime-item">
-            <div class="crime-top"><strong>${d.name}</strong><span class="badge">${d.bonus}</span></div>
-            <button class="btn btn-primary btn-sm btn-cap-dist" data-dist="${d.id}" ${!me.faction ? "disabled" : ""}>Erobern (2.500 €)</button>
+      <h4>🏴‍☠️ Eigene Gang / Syndikat gründen &amp; beitreten</h4>
+      <p class="subtitle">Aktuelle Gang: <strong style="color:${me.gangColor || "#f5c451"}">${me.gangName || "Keine Gang"}</strong></p>
+      ${me.gangName
+        ? `<button class="btn btn-danger btn-sm" id="btn-leave-gang">Gang verlassen</button>`
+        : `
+          <div class="btn-row" style="margin-top:0.5rem;">
+            <input id="new-gang-name" type="text" maxlength="20" placeholder="Gang-Name (z. B. Shadow Kings)" style="flex:1;min-width:160px;" />
+            <select id="new-gang-color">
+              ${GANG_COLORS.map((c) => `<option value="${c.hex}">${c.name}</option>`).join("")}
+            </select>
+            <button class="btn btn-primary btn-sm" id="btn-create-gang">Gang gründen (1.000 €)</button>
           </div>
-        `).join("")}
-      </div>
+        `}
+      ${existingGangs.length > 0 ? `
+        <div class="list-grid" style="margin-top:0.75rem;">
+          ${existingGangs.map((g) => `
+            <div class="list-item" style="border-left:4px solid ${g.color};">
+              <div><strong style="color:${g.color}">${g.name}</strong> · Mitglieder: ${g.members.join(", ")}</div>
+              ${me.gangName !== g.name ? `<button class="btn btn-ghost btn-sm btn-join-gang" data-name="${g.name}" data-color="${g.color}">Beitreten</button>` : `<span class="badge">Deine Gang</span>`}
+            </div>
+          `).join("")}
+        </div>
+      ` : ""}
     </div>
 
     <div class="card">
-      <h4>🏰 Immobilien & Tresor (Vault: ${(me.vault || 0).toLocaleString("de-DE")} / ${house.vaultCap.toLocaleString("de-DE")} €)</h4>
+      <h4>🏰 Immobilien &amp; Tresor (Vault: ${(me.vault || 0).toLocaleString("de-DE")} / ${house.vaultCap.toLocaleString("de-DE")} €)</h4>
       <p class="subtitle">Aktuell: <strong>${house.name}</strong></p>
       <div class="btn-row">
         <button class="btn btn-primary btn-sm" id="btn-vault-dep">1.000 € in Tresor</button>
@@ -72,7 +91,7 @@ export function renderFactionsAndEmpireView({
     </div>
 
     <div class="card">
-      <h4>🏢 Firmen (Level 1–5) — Passives Einkommen & Geldwäsche</h4>
+      <h4>🏢 Firmen (Level 1–5) — Passives Einkommen &amp; Geldwäsche</h4>
       <div class="crime-grid">
         ${Object.values(COMPANIES).map((c) => {
           const lvl = me.companies?.[c.id] || 0;
@@ -92,8 +111,15 @@ export function renderFactionsAndEmpireView({
 
   container.innerHTML = html;
 
-  container.querySelectorAll(".btn-join-fac").forEach((b) => b.addEventListener("click", () => onJoinFaction(b.dataset.fac)));
-  container.querySelectorAll(".btn-cap-dist").forEach((b) => b.addEventListener("click", () => onCaptureDistrict(b.dataset.dist)));
+  container.querySelector("#btn-create-gang")?.addEventListener("click", () => {
+    const name = container.querySelector("#new-gang-name")?.value?.trim();
+    const color = container.querySelector("#new-gang-color")?.value || "#ef4444";
+    if (name) onCreateGang(name, color);
+  });
+  container.querySelector("#btn-leave-gang")?.addEventListener("click", () => onLeaveGang());
+  container.querySelectorAll(".btn-join-gang").forEach((b) => {
+    b.addEventListener("click", () => onJoinGang(b.dataset.name, b.dataset.color));
+  });
   container.querySelector("#btn-vault-dep")?.addEventListener("click", () => onVaultTransfer(1000));
   container.querySelector("#btn-vault-wd")?.addEventListener("click", () => onVaultTransfer(-1000));
   container.querySelectorAll(".btn-buy-house").forEach((b) => b.addEventListener("click", () => onBuyHousing(b.dataset.house)));
