@@ -1,0 +1,62 @@
+// Phase 4: Gedeckeltes Voll-Casino (Crash, Blackjack, Roulette, Slots, Würfel)
+export const DEFAULT_CASINO_MAX_BET = 2500;
+
+export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BET, onPlayCasino }) {
+  container.innerHTML = `
+    <div class="card">
+      <h4>🎰 Untergrund-Casino (Max-Einsatz: ${maxBet.toLocaleString("de-DE")} €)</h4>
+      <div class="two-col" style="margin-bottom:0.75rem;">
+        <div class="form-group">
+          <label for="casino-bet">Einsatz (€)</label>
+          <input id="casino-bet" type="number" min="10" max="${maxBet}" value="100" />
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-sm btn-casino" data-game="dice">🎲 Würfel (2× bei 4–6)</button>
+        <button class="btn btn-primary btn-sm btn-casino" data-game="roulette">🎡 Roulette (Rot/Schwarz 2×)</button>
+        <button class="btn btn-primary btn-sm btn-casino" data-game="blackjack">🃏 Blackjack (2.1×)</button>
+        <button class="btn btn-primary btn-sm btn-casino" data-game="slots">🎰 Slots (bis 5×)</button>
+        <button class="btn btn-danger btn-sm btn-casino" data-game="crash">📈 Quick-Crash (bis 3×)</button>
+      </div>
+      <div id="casino-result" class="subtitle" style="margin-top:0.75rem;">Wähle ein Spiel und setze deinen Einsatz.</div>
+    </div>
+  `;
+
+  container.querySelectorAll(".btn-casino").forEach((b) => {
+    b.addEventListener("click", () => {
+      const bet = Math.min(maxBet, Math.max(10, Number(container.querySelector("#casino-bet").value || 100)));
+      onPlayCasino(b.dataset.game, bet, (msg) => {
+        const res = container.querySelector("#casino-result");
+        if (res) res.textContent = msg;
+      });
+    });
+  });
+}
+
+export function resolveCasinoGame(game, bet) {
+  const r = Math.random();
+  if (game === "dice") {
+    const roll = 1 + Math.floor(r * 6);
+    const win = roll >= 4 ? bet * 2 : 0;
+    return { win, msg: `🎲 Gewürfelt: ${roll}. ${win > 0 ? `Gewinn: +${win} €!` : "Leider verloren."}` };
+  }
+  if (game === "roulette") {
+    const win = r < 0.48 ? bet * 2 : 0;
+    return { win, msg: `🎡 Roulette: ${win > 0 ? `Treffer! +${win} €!` : "Daneben."}` };
+  }
+  if (game === "blackjack") {
+    const win = r < 0.46 ? Math.round(bet * 2.1) : 0;
+    return { win, msg: `🃏 Blackjack: ${win > 0 ? `Gewonnen! +${win} €!` : "Dealer gewinnt."}` };
+  }
+  if (game === "slots") {
+    if (r < 0.08) return { win: bet * 5, msg: `🎰 JACKPOT 777! +${bet * 5} €!` };
+    if (r < 0.32) return { win: Math.round(bet * 2), msg: `🎰 Kleiner Gewinn! +${bet * 2} €!` };
+    return { win: 0, msg: `🎰 Keine Kombination.` };
+  }
+  if (game === "crash") {
+    const mult = r < 0.4 ? 0 : Number((1.2 + Math.random() * 1.8).toFixed(2));
+    const win = Math.round(bet * mult);
+    return { win, msg: `📈 Crash: ${win > 0 ? `Ausstieg bei ${mult}× -> +${win} €!` : "Sofort gecrasht!"}` };
+  }
+  return { win: 0, msg: "Unbekanntes Spiel." };
+}

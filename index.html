@@ -67,39 +67,7 @@
           </div>
         </div>
 
-        <div id="role-section" class="form-group">
-          <label>Wähle deine Spezialisierung (3× schnellere Produktion)</label>
-          <div class="role-grid">
-            <label class="role-option">
-              <input type="radio" name="role" value="hacker" checked />
-              <div class="role-card">
-                <strong>Tech &amp; Hacker</strong>
-                <span>Baut Hacking-Kits 3× schneller</span>
-              </div>
-            </label>
-            <label class="role-option">
-              <input type="radio" name="role" value="engineer" />
-              <div class="role-card">
-                <strong>Werkstatt &amp; Tresor</strong>
-                <span>Baut Bohrer &amp; Security 3× schneller</span>
-              </div>
-            </label>
-            <label class="role-option">
-              <input type="radio" name="role" value="financier" />
-              <div class="role-card">
-                <strong>Finanz &amp; Immobilien</strong>
-                <span>Nur 5% Geldwäsche-Gebühr +25% Miete</span>
-              </div>
-            </label>
-            <label class="role-option">
-              <input type="radio" name="role" value="smuggler" />
-              <div class="role-card">
-                <strong>Schmuggler &amp; Logistik</strong>
-                <span>Baut Fluchtautos 3× schneller, -25% Heat</span>
-              </div>
-            </label>
-          </div>
-        </div>
+        <p class="subtitle" style="margin: 0.25rem 0 0.75rem;">Jeder startet bei <strong>0 €</strong> ohne Start-Rolle — arbeite dich vom Taschendieb zum Unterwelt-Imperator hoch.</p>
 
         <div id="auth-error" class="toast err hidden"></div>
 
@@ -162,6 +130,7 @@
           <button class="tab-btn" data-tab="stocks">Aktien &amp; Monopol</button>
           <button class="tab-btn" data-tab="pvp">PvP &amp; Unterwelt</button>
           <button class="tab-btn" data-tab="casino">Social Casino</button>
+          <button class="tab-btn" data-tab="torn">Torn-Imperium (16 Systeme)</button>
         </nav>
 
         <div id="toast-area" class="toast-area"></div>
@@ -326,6 +295,28 @@
               </div>
             </div>
           </div>
+        </section>
+
+        <!-- TAB 6: TORN-IMPERIUM (ALLE 16 SYSTEME) -->
+        <section id="tab-torn" class="tab-content">
+          <div class="section-head">
+            <h2>Torn-Imperium — Alle 16 Systeme</h2>
+            <p>50 Verbrechen, 12 Rohstoffe, Crafting, 5-Slot-Arsenal, 5 Gyms, Weltreise, Berufe, Racing, Kartelle, Missionen, Casino, Social &amp; Admin.</p>
+          </div>
+          <div class="torn-subnav" id="torn-subnav">
+            <button class="btn btn-primary btn-sm torn-sub-btn active" data-sub="crimes">50 Verbrechen &amp; Knast</button>
+            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="economy">Rohstoffe, Crafting &amp; Krypto</button>
+            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="combat">Kampf, Gym &amp; Medizin</button>
+            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="travel">Weltreise &amp; Schmuggel</button>
+            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="jobs">Berufe &amp; Kurse</button>
+            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="racing">Street-Racing</button>
+            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="factions">Kartelle, Vault &amp; Firmen</button>
+            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="missions">Missionen &amp; Merits</button>
+            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="casino">Voll-Casino</button>
+            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="social">Social &amp; Chat</button>
+            <button class="btn btn-ghost btn-sm torn-sub-btn" data-sub="admin">Admin</button>
+          </div>
+          <div id="torn-view-container" class="torn-view-container"></div>
         </section>
       </main>
 

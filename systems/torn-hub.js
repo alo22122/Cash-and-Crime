@@ -1,0 +1,498 @@
+// Zentraler Hub für alle 16 Torn-Imperium-Systeme
+import { updatePlayer, addEvent, resetDemoState } from "../firebase-service.js";
+import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, MEDS, DRUGS, COUNTRIES } from "../data/catalog.js";
+import { renderCrimesView, resolveCrimeExecution, getBailCost } from "./crimes.js";
+import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe } from "./economy.js";
+import { renderCombatView, GYMS, calcBattlePower } from "./combat.js";
+import { renderTravelView } from "./travel.js";
+import { renderJobsView, JOBS, COURSES } from "./jobs.js";
+import { renderRacingView, CARS, TUNING_PARTS, calcCarPower } from "./racing.js";
+import { renderFactionsAndEmpireView, HOUSING_TIERS, COMPANIES } from "./factions.js";
+import { renderMissionsView, MISSIONS } from "./missions.js";
+import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET } from "./casino.js";
+import { renderSocialView } from "./social.js";
+import { renderAdminView } from "./admin.js";
+
+let activeSub = "crimes";
+let casinoMaxBet = DEFAULT_CASINO_MAX_BET;
+
+function spendMoney(me, amount) {
+  const total = (me.cash || 0) + (me.bank || 0);
+  if (total < amount) return null;
+  let cash = me.cash || 0;
+  let bank = me.bank || 0;
+  if (cash >= amount) cash -= amount;
+  else {
+    bank -= amount - cash;
+    cash = 0;
+  }
+  return { cash, bank };
+}
+
+export function initTornHub({ getState, showToast }) {
+  const subnav = document.getElementById("torn-subnav");
+  if (subnav) {
+    subnav.querySelectorAll(".torn-sub-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeSub = btn.dataset.sub;
+        subnav.querySelectorAll(".torn-sub-btn").forEach((b) => {
+          b.classList.toggle("active", b === btn);
+          b.classList.toggle("btn-primary", b === btn);
+          b.classList.toggle("btn-ghost", b !== btn);
+        });
+        renderTornHub({ getState, showToast });
+      });
+    });
+  }
+}
+
+export function renderTornHub({ getState, showToast }) {
+  const container = document.getElementById("torn-view-container");
+  if (!container) return;
+  const st = getState();
+  const me = st.players[st.uid];
+  if (!me) return;
+
+  if (activeSub === "crimes") {
+    renderCrimesView({
+      container,
+      me,
+      players: st.players,
+      onExecuteCrime: async (crimeId) => {
+        const res = resolveCrimeExecution(me, crimeId);
+        if (!res.ok) {
+          if (res.jailed) {
+            await updatePlayer(me.uid, {
+              jailUntil: res.jailUntil,
+              heat: Math.min(100, (me.heat || 0) + res.heatGain)
+            });
+            await addEvent(`🚔 ${me.name} wurde erwischt und sitzt im Knast!`);
+          }
+          showToast(res.msg, "err");
+          return;
+        }
+        const loot = { ...(me.loot || {}) };
+        if (res.lootDropped) loot[res.lootDropped] = (loot[res.lootDropped] || 0) + 1;
+        const newXp = (me.xp || 0) + res.xpGain;
+        const newLevel = Math.max(me.level || 1, 1 + Math.floor(newXp / 250));
+        await updatePlayer(me.uid, {
+          dirtyCash: (me.dirtyCash || 0) + res.dirtyGain,
+          xp: newXp,
+          level: newLevel,
+          heat: Math.min(100, (me.heat || 0) + res.heatGain),
+          crimesDone: (me.crimesDone || 0) + 1,
+          loot
+        });
+        showToast(res.msg, "ok");
+      },
+      onPayBail: async () => {
+        const cost = getBailCost(me);
+        const spent = spendMoney(me, cost);
+        if (!spent) return showToast("Nicht genug sauberes Geld für Kaution!", "err");
+        await updatePlayer(me.uid, { ...spent, jailUntil: 0 });
+        showToast(`Kaution bezahlt (${cost} €). Du bist frei!`, "ok");
+      },
+      onBreakout: async () => {
+        if (Math.random() < 0.45) {
+          await updatePlayer(me.uid, { jailUntil: 0 });
+          await addEvent(`🔓 ${me.name} ist aus dem Knast ausgebrochen!`);
+          showToast("Ausbruch geglückt! Du bist frei!", "ok");
+        } else {
+          await updatePlayer(me.uid, { jailUntil: (me.jailUntil || Date.now()) + 45000 });
+          showToast("Ausbruch gescheitert! +45s Haftzeit.", "err");
+        }
+      },
+      onBailOutOther: async (targetUid) => {
+        const target = st.players[targetUid];
+        if (!target) return;
+        const cost = getBailCost(target);
+        const spent = spendMoney(me, cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        await updatePlayer(me.uid, spent);
+        await updatePlayer(targetUid, { jailUntil: 0 });
+        await addEvent(`🤝 ${me.name} hat ${target.name} aus dem Knast freigekauft!`);
+        showToast(`${target.name} freigekauft!`, "ok");
+      }
+    });
+  } else if (activeSub === "economy") {
+    renderEconomyView({
+      container,
+      me,
+      onGather: async (spotId) => {
+        const drop = resolveGather(spotId);
+        if (!drop) return;
+        const resources = { ...(me.resources || {}) };
+        resources[drop.dropId] = (resources[drop.dropId] || 0) + drop.qty;
+        await updatePlayer(me.uid, { resources });
+        showToast(`+${drop.qty} ${drop.name} gesammelt!`, "ok");
+      },
+      onBuySupplier: async (supId) => {
+        const sup = SUPPLIERS[supId];
+        const spent = spendMoney(me, sup.cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        const suppliers = { ...(me.suppliers || {}) };
+        suppliers[supId] = (suppliers[supId] || 0) + 1;
+        await updatePlayer(me.uid, { ...spent, suppliers });
+        showToast(`${sup.name} gekauft!`, "ok");
+      },
+      onCraftIntermediate: async (interId) => {
+        const inter = INTERMEDIATES[interId];
+        if (!canAffordRecipe(me, inter.recipe)) return showToast("Rohstoffe fehlen!", "err");
+        const { resources, intermediates } = consumeRecipe(me, inter.recipe);
+        intermediates[interId] = (intermediates[interId] || 0) + 1;
+        await updatePlayer(me.uid, { resources, intermediates });
+        showToast(`${inter.name} hergestellt!`, "ok");
+      },
+      onCraftTool: async (toolId) => {
+        const tool = TOOLS[toolId];
+        if (!canAffordRecipe(me, tool.recipe)) return showToast("Materialien fehlen!", "err");
+        const { resources, intermediates } = consumeRecipe(me, tool.recipe);
+        const inventory = { ...(me.inventory || {}) };
+        inventory[toolId] = (inventory[toolId] || 0) + 1;
+        await updatePlayer(me.uid, { resources, intermediates, inventory });
+        showToast(`${tool.name} gecraftet!`, "ok");
+      },
+      onBuyMiningRig: async (rigId) => {
+        const rig = MINING_RIGS[rigId];
+        const spent = spendMoney(me, rig.cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        const miningRigs = { ...(me.miningRigs || {}) };
+        miningRigs[rigId] = (miningRigs[rigId] || 0) + 1;
+        await updatePlayer(me.uid, { ...spent, miningRigs });
+        showToast(`${rig.name} installiert!`, "ok");
+      },
+      onSellCrypto: async () => {
+        const coins = me.cryptoCoins || 0;
+        const cashGain = Math.round(coins * 120);
+        if (cashGain <= 0) return;
+        await updatePlayer(me.uid, { cryptoCoins: 0, cash: (me.cash || 0) + cashGain });
+        showToast(`Coins für +${cashGain.toLocaleString("de-DE")} € verkauft!`, "ok");
+      },
+      onSellLoot: async (lootId) => {
+        const item = LOOT_ITEMS[lootId];
+        if ((me.loot?.[lootId] || 0) < 1) return;
+        const loot = { ...(me.loot || {}) };
+        loot[lootId] -= 1;
+        await updatePlayer(me.uid, { loot, cash: (me.cash || 0) + item.value });
+        showToast(`${item.name} für +${item.value} € verkauft!`, "ok");
+      },
+      onMeltLoot: async (lootId) => {
+        const item = LOOT_ITEMS[lootId];
+        if ((me.loot?.[lootId] || 0) < 1 || !item.meltGold) return;
+        const loot = { ...(me.loot || {}) };
+        loot[lootId] -= 1;
+        const resources = { ...(me.resources || {}) };
+        resources.gold = (resources.gold || 0) + item.meltGold;
+        await updatePlayer(me.uid, { loot, resources });
+        showToast(`${item.name} zu +${item.meltGold}g Gold eingeschmolzen!`, "ok");
+      }
+    });
+  } else if (activeSub === "combat") {
+    renderCombatView({
+      container,
+      me,
+      players: st.players,
+      onTrainStat: async (stat) => {
+        const gym = GYMS.find((g) => g.id === (me.gym || "backyard")) || GYMS[0];
+        const spent = spendMoney(me, gym.trainCost);
+        if (!spent) return showToast("Nicht genug Geld fürs Training!", "err");
+        const stats = { str: 10, def: 10, spd: 10, dex: 10, ...(me.stats || {}) };
+        stats[stat] = Number((stats[stat] + 2 * gym.mult).toFixed(1));
+        await updatePlayer(me.uid, { ...spent, stats });
+        showToast(`${stat.toUpperCase()} trainiert!`, "ok");
+      },
+      onUnlockGym: async (gymId) => {
+        const gym = GYMS.find((g) => g.id === gymId);
+        const spent = spendMoney(me, gym.cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        await updatePlayer(me.uid, { ...spent, gym: gymId });
+        showToast(`${gym.name} freigeschaltet!`, "ok");
+      },
+      onBuyEquip: async (slot, id) => {
+        const map = { primary: WEAPONS_PRIMARY, melee: WEAPONS_MELEE, throwable: WEAPONS_THROWABLE, body: ARMOR_BODY, helmet: ARMOR_HELMET };
+        const item = map[slot]?.[id];
+        if (!item) return;
+        const spent = spendMoney(me, item.cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        const loadout = { ...(me.loadout || {}), [slot]: id };
+        await updatePlayer(me.uid, { ...spent, loadout });
+        showToast(`${item.name} ausgerüstet!`, "ok");
+      },
+      onBuyMed: async (id) => {
+        const m = MEDS[id];
+        const spent = spendMoney(me, m.cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        const meds = { ...(me.meds || {}), [id]: (me.meds?.[id] || 0) + 1 };
+        await updatePlayer(me.uid, { ...spent, meds });
+        showToast(`${m.name} gekauft!`, "ok");
+      },
+      onUseMed: async (id) => {
+        const m = MEDS[id];
+        if ((me.meds?.[id] || 0) < 1) return;
+        const meds = { ...(me.meds || {}), [id]: me.meds[id] - 1 };
+        const hp = Math.min(100, (me.hp ?? 100) + m.heal);
+        const addiction = Math.max(0, (me.addiction || 0) - (m.addictionReduce || 0));
+        await updatePlayer(me.uid, { meds, hp, addiction, hospitalUntil: 0 });
+        showToast(`${m.name} genutzt! HP: ${hp}/100`, "ok");
+      },
+      onBuyDrug: async (id) => {
+        const d = DRUGS[id];
+        const spent = spendMoney(me, d.cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        const drugs = { ...(me.drugs || {}), [id]: (me.drugs?.[id] || 0) + 1 };
+        await updatePlayer(me.uid, { ...spent, drugs });
+        showToast(`${d.name} gekauft!`, "ok");
+      },
+      onUseDrug: async (id) => {
+        const d = DRUGS[id];
+        if ((me.drugs?.[id] || 0) < 1) return;
+        const drugs = { ...(me.drugs || {}), [id]: me.drugs[id] - 1 };
+        if (Math.random() < d.odChance) {
+          await updatePlayer(me.uid, { drugs, hp: 10, hospitalUntil: Date.now() + 90000 });
+          return showToast(`Überdosis! Du liegst 90s im Krankenhaus.`, "err");
+        }
+        const stats = { str: 10, def: 10, spd: 10, dex: 10, ...(me.stats || {}) };
+        stats.str = Number((stats.str + 3 * d.gymBoost).toFixed(1));
+        await updatePlayer(me.uid, { drugs, stats, addiction: Math.min(100, (me.addiction || 0) + d.addiction) });
+        showToast(`${d.name} genommen! +Strength Boost`, "ok");
+      },
+      onAttack: async (targetUid) => {
+        const target = st.players[targetUid];
+        if (!target) return;
+        const myPow = calcBattlePower(me) * (0.9 + Math.random() * 0.2);
+        const enPow = calcBattlePower(target) * (0.9 + Math.random() * 0.2);
+        if (myPow >= enPow) {
+          const steal = Math.round((target.cash || 0) * 0.25) + (target.bounty || 0);
+          await updatePlayer(me.uid, { cash: (me.cash || 0) + steal, pvpWins: (me.pvpWins || 0) + 1 });
+          await updatePlayer(targetUid, { cash: Math.max(0, (target.cash || 0) - Math.round((target.cash || 0) * 0.25)), bounty: 0, hospitalUntil: Date.now() + 60000 });
+          await addEvent(`⚔️ ${me.name} hat ${target.name} besiegt und ${steal} € erbeutet!`);
+          showToast(`Sieg! +${steal.toLocaleString("de-DE")} € erbeutet!`, "ok");
+        } else {
+          await updatePlayer(me.uid, { hospitalUntil: Date.now() + 60000 });
+          showToast(`Niederlage gegen ${target.name}! Du landest im Krankenhaus.`, "err");
+        }
+      },
+      onSpy: async (targetUid) => {
+        const target = st.players[targetUid];
+        const spent = spendMoney(me, 500);
+        if (!spent || !target) return showToast("500 € benötigt!", "err");
+        await updatePlayer(me.uid, spent);
+        showToast(`Spionage ${target.name}: Bargeld ${target.cash || 0} €, Kampfkraft ${calcBattlePower(target)}`, "ok");
+      },
+      onPlaceBounty: async (targetUid) => {
+        const target = st.players[targetUid];
+        const spent = spendMoney(me, 1000);
+        if (!spent || !target) return showToast("1.000 € benötigt!", "err");
+        await updatePlayer(me.uid, spent);
+        await updatePlayer(targetUid, { bounty: (target.bounty || 0) + 1000 });
+        await addEvent(`🎯 1.000 € Kopfgeld auf ${target.name} ausgesetzt!`);
+        showToast(`Kopfgeld auf ${target.name} ausgesetzt!`, "ok");
+      }
+    });
+  } else if (activeSub === "travel") {
+    renderTravelView({
+      container,
+      me,
+      onFlyAndSmuggle: async (countryId) => {
+        const c = COUNTRIES[countryId];
+        const spent = spendMoney(me, c.flightCost);
+        if (!spent) return showToast("Nicht genug Geld für den Flug!", "err");
+        if (Math.random() < c.customsRisk) {
+          await updatePlayer(me.uid, { ...spent, jailUntil: Date.now() + 60000 });
+          return showToast(`Zoll-Kontrolle in ${c.name}! 60s Knast.`, "err");
+        }
+        const profit = Math.round(c.flightCost * (1.8 + Math.random() * 1.2));
+        await updatePlayer(me.uid, { ...spent, dirtyCash: (me.dirtyCash || 0) + profit });
+        showToast(`Schmuggel aus ${c.name} erfolgreich! +${profit} € Schwarzgeld.`, "ok");
+      }
+    });
+  } else if (activeSub === "jobs") {
+    renderJobsView({
+      container,
+      me,
+      onTakeJob: async (jobId) => {
+        await updatePlayer(me.uid, { job: jobId, jobRank: 1 });
+        showToast(`Neuer Beruf: ${JOBS[jobId].name}!`, "ok");
+      },
+      onWorkShift: async () => {
+        const j = JOBS[me.job];
+        if (!j) return;
+        const pay = Math.round(j.salary * (1 + ((me.jobRank || 1) - 1) * 0.25));
+        await updatePlayer(me.uid, { cash: (me.cash || 0) + pay, jobRank: Math.min(5, (me.jobRank || 1) + 0.2) });
+        showToast(`Schicht beendet: +${pay} € Gehalt!`, "ok");
+      },
+      onTakeCourse: async (courseId) => {
+        const c = COURSES.find((x) => x.id === courseId);
+        const spent = spendMoney(me, c.cost);
+        if (!spent) return showToast("Nicht genug Geld für den Kurs!", "err");
+        const courses = [...(me.courses || []), courseId];
+        await updatePlayer(me.uid, { ...spent, courses });
+        showToast(`Kurs "${c.name}" abgeschlossen!`, "ok");
+      }
+    });
+  } else if (activeSub === "racing") {
+    renderRacingView({
+      container,
+      me,
+      players: st.players,
+      onBuyCar: async (carId) => {
+        const c = CARS[carId];
+        const spent = spendMoney(me, c.cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        await updatePlayer(me.uid, { ...spent, car: carId });
+        showToast(`${c.name} gekauft!`, "ok");
+      },
+      onTuneCar: async (partId) => {
+        const p = TUNING_PARTS[partId];
+        const cost = Math.round(p.cost * (me.job === "mechanic" ? 0.7 : 1));
+        const spent = spendMoney(me, cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        const carParts = { ...(me.carParts || {}), [partId]: (me.carParts?.[partId] || 0) + 1 };
+        await updatePlayer(me.uid, { ...spent, carParts });
+        showToast(`${p.name} eingebaut!`, "ok");
+      },
+      onRace: async (targetUid) => {
+        const bet = targetUid ? 1000 : 500;
+        const spent = spendMoney(me, bet);
+        if (!spent) return showToast("Nicht genug Geld für Einsatz!", "err");
+        const myPow = calcCarPower(me) * (0.85 + Math.random() * 0.3);
+        const enPow = targetUid ? calcCarPower(st.players[targetUid]) * (0.85 + Math.random() * 0.3) : 120 * (0.85 + Math.random() * 0.3);
+        if (myPow >= enPow) {
+          await updatePlayer(me.uid, { ...spent, cash: (spent.cash || 0) + bet * 2 });
+          showToast(`Rennen gewonnen! +${bet * 2} €`, "ok");
+        } else {
+          await updatePlayer(me.uid, spent);
+          showToast("Rennen verloren!", "err");
+        }
+      }
+    });
+  } else if (activeSub === "factions") {
+    renderFactionsAndEmpireView({
+      container,
+      me,
+      onJoinFaction: async (facId) => {
+        await updatePlayer(me.uid, { faction: facId });
+        showToast(`Kartell beigetreten!`, "ok");
+      },
+      onCaptureDistrict: async (distId) => {
+        const spent = spendMoney(me, 2500);
+        if (!spent) return showToast("2.500 € benötigt!", "err");
+        await updatePlayer(me.uid, { ...spent, cash: (spent.cash || 0) + 300 });
+        await addEvent(`🏴‍☠️ ${me.name} hat das Stadtviertel ${distId} für sein Kartell beansprucht!`);
+        showToast(`Viertel erobert!`, "ok");
+      },
+      onBuyHousing: async (houseId) => {
+        const h = HOUSING_TIERS.find((x) => x.id === houseId);
+        const spent = spendMoney(me, h.cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        await updatePlayer(me.uid, { ...spent, housing: houseId });
+        showToast(`${h.name} gekauft!`, "ok");
+      },
+      onVaultTransfer: async (delta) => {
+        if (delta > 0) {
+          const spent = spendMoney(me, delta);
+          if (!spent) return showToast("Nicht genug Geld!", "err");
+          await updatePlayer(me.uid, { ...spent, vault: (me.vault || 0) + delta });
+        } else {
+          const amt = Math.min(me.vault || 0, Math.abs(delta));
+          await updatePlayer(me.uid, { vault: (me.vault || 0) - amt, cash: (me.cash || 0) + amt });
+        }
+      },
+      onBuyCompany: async (compId) => {
+        const c = COMPANIES[compId];
+        const spent = spendMoney(me, c.cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        const companies = { ...(me.companies || {}), [compId]: 1 };
+        await updatePlayer(me.uid, { ...spent, companies });
+        showToast(`${c.name} gegründet!`, "ok");
+      },
+      onUpgradeCompany: async (compId) => {
+        const c = COMPANIES[compId];
+        const lvl = me.companies?.[compId] || 1;
+        const cost = c.cost * lvl;
+        const spent = spendMoney(me, cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        const companies = { ...(me.companies || {}), [compId]: lvl + 1 };
+        await updatePlayer(me.uid, { ...spent, companies });
+        showToast(`${c.name} auf Level ${lvl + 1} ausgebaut!`, "ok");
+      }
+    });
+  } else if (activeSub === "missions") {
+    renderMissionsView({
+      container,
+      me,
+      onClaimMission: async (mId) => {
+        const m = MISSIONS.find((x) => x.id === mId);
+        if (!m) return;
+        const claimedMissions = [...(me.claimedMissions || []), mId];
+        await updatePlayer(me.uid, {
+          claimedMissions,
+          cash: (me.cash || 0) + m.rewardCash,
+          xp: (me.xp || 0) + m.rewardXp,
+          meritPoints: (me.meritPoints || 0) + 1
+        });
+        showToast(`Mission "${m.name}" abgeschlossen! +${m.rewardCash} € & +1 Merit-Punkt`, "ok");
+      },
+      onSpendMerit: async (uId) => {
+        if ((me.meritPoints || 0) < 1) return;
+        const merits = { ...(me.merits || {}), [uId]: (me.merits?.[uId] || 0) + 1 };
+        await updatePlayer(me.uid, { merits, meritPoints: (me.meritPoints || 0) - 1 });
+        showToast(`Merit-Perk verbessert!`, "ok");
+      }
+    });
+  } else if (activeSub === "casino") {
+    renderCasinoView({
+      container,
+      me,
+      maxBet: casinoMaxBet,
+      onPlayCasino: async (game, bet, setResult) => {
+        const spent = spendMoney(me, bet);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        const res = resolveCasinoGame(game, bet);
+        await updatePlayer(me.uid, { ...spent, cash: (spent.cash || 0) + res.win });
+        setResult(res.msg);
+      }
+    });
+  } else if (activeSub === "social") {
+    renderSocialView({
+      container,
+      me,
+      players: st.players,
+      events: st.events,
+      onSendChat: async (txt) => {
+        await addEvent(`💬 ${me.name}: ${txt}`);
+      },
+      onSendMoney: async (targetUid, amount) => {
+        const spent = spendMoney(me, amount);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        const target = st.players[targetUid];
+        await updatePlayer(me.uid, spent);
+        await updatePlayer(targetUid, { cash: (target?.cash || 0) + amount });
+        await addEvent(`🤝 ${me.name} hat ${target?.name || "Spieler"} ${amount} € gesendet.`);
+        showToast(`${amount} € gesendet!`, "ok");
+      }
+    });
+  } else if (activeSub === "admin") {
+    renderAdminView({
+      container,
+      me,
+      players: st.players,
+      casinoMaxBet,
+      onSetCasinoLimit: (lim) => {
+        casinoMaxBet = lim;
+        showToast(`Casino-Limit auf ${lim} € gesetzt.`, "ok");
+        renderTornHub({ getState, showToast });
+      },
+      onGiveBonus: async (uid, amt) => {
+        const p = st.players[uid];
+        if (!p) return;
+        await updatePlayer(uid, { cash: (p.cash || 0) + amt });
+        showToast(`+${amt} € an ${p.name} vergeben.`, "ok");
+      },
+      onResetDemo: () => {
+        resetDemoState();
+        showToast("Demo-Season zurückgesetzt!", "ok");
+      }
+    });
+  }
+}

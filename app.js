@@ -13,6 +13,7 @@ import {
   getUid
 } from "./firebase-service.js";
 import { startHackMinigame, startSafeMinigame, runCrashRound } from "./minigames.js";
+import { initTornHub, renderTornHub } from "./systems/torn-hub.js";
 
 const ROLES = {
   hacker: { label: "Tech & Hacker", bonusItem: "hackKit" },
@@ -886,17 +887,15 @@ function renderEvents() {
   }
 }
 
-function checkMonopoly(me) {
-  const others = Object.values(state.players).filter((p) => p.uid !== me.uid);
-  if (others.length === 0) return;
-  const allControlled = others.every((t) => (me.sharesOwned?.[t.uid] || 0) > 50 || calcNetWorth(t) <= 0);
+function checkMonopoly() {
+  // 50%-Monopol-Sofortsieg deaktiviert (Full Torn-Scale)
   const banner = document.getElementById("monopoly-banner");
-  if (allControlled) {
-    banner.textContent = `MONOPOL ERREICHT! Du kontrollierst alle Mitspieler in Lobby ${state.lobbyCode} und regierst die Unterwelt!`;
-    banner.classList.remove("hidden");
-  } else {
-    banner.classList.add("hidden");
-  }
+  if (banner) banner.classList.add("hidden");
 }
+
+initTornHub({ getState: () => state, showToast });
+document.querySelector('[data-tab="torn"]')?.addEventListener("click", () => {
+  renderTornHub({ getState: () => state, showToast });
+});
 
 boot();

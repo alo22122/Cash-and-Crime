@@ -1,0 +1,147 @@
+// 50 Verbrechen, Diebesgut-Drops & Knast-System (1–3 Min., Kaution, Freikauf, Ausbruch)
+import { CRIME_CATEGORIES, CRIMES } from "../data/crimes-data.js";
+import { TOOLS, LOOT_ITEMS } from "../data/catalog.js";
+
+export function isJailed(player) {
+  return Boolean(player?.jailUntil && player.jailUntil > Date.now());
+}
+
+export function getJailRemainingSec(player) {
+  if (!player?.jailUntil) return 0;
+  return Math.max(0, Math.ceil((player.jailUntil - Date.now()) / 1000));
+}
+
+export function getBailCost(player) {
+  const rem = getJailRemainingSec(player);
+  const level = Math.max(1, player?.level || 1);
+  const raw = Math.max(150, rem * 12 + level * 80);
+  return player?.job === "lawyer" ? Math.round(raw * 0.6) : raw;
+}
+
+export function renderCrimesView({ container, me, players, onExecuteCrime, onPayBail, onBreakout, onBailOutOther }) {
+  const jailed = isJailed(me);
+  const remSec = getJailRemainingSec(me);
+  const bailCost = getBailCost(me);
+
+  let html = "";
+
+  if (jailed) {
+    html += `
+      <div class="card jail-banner">
+        <h3>🚔 Du sitzt im Knast! (${remSec}s verbleibend)</h3>
+        <p>Während der Haft kannst du keine Verbrechen begehen. Wähle einen Ausweg:</p>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btn-pay-bail">Kaution zahlen (${bailCost.toLocaleString("de-DE")} €)</button>
+          <button class="btn btn-danger" id="btn-breakout">Ausbruch versuchen (Risiko: +45s Haft)</button>
+        </div>
+      </div>
+    `;
+  }
+
+  // Andere Spieler im Knast (Freikaufen)
+  const jailedOthers = Object.values(players || {}).filter((p) => p.uid !== me.uid && isJailed(p));
+  if (jailedOthers.length > 0) {
+    html += `<div class="card"><h4>Mitschüler im Knast (Freikaufen)</h4><div class="list-grid">`;
+    for (const p of jailedOthers) {
+      const cost = getBailCost(p);
+      html += `
+        <div class="list-item">
+          <div>
+            <strong>${p.name}</strong> (${getJailRemainingSec(p)}s)
+          </div>
+          <button class="btn btn-ghost btn-bail-other" data-uid="${p.uid}">Freikaufen (${cost.toLocaleString("de-DE")} €)</button>
+        </div>
+      `;
+    }
+    html += `</div></div>`;
+  }
+
+  // 9 Kategorien mit allen 50 Verbrechen
+  for (const cat of CRIME_CATEGORIES) {
+    const catCrimes = CRIMES.filter((c) => c.cat === cat.id);
+    html += `
+      <div class="card crime-cat-card">
+        <h4>${cat.name}</h4>
+        <div class="crime-grid">
+    `;
+    for (const c of catCrimes) {
+      const toolInfo = c.tool ? (TOOLS[c.tool]?.name || LOOT_ITEMS[c.tool]?.name || c.tool) : null;
+      const hasTool = !c.tool || (me.inventory?.[c.tool] || 0) > 0 || (me.loot?.[c.tool] || 0) > 0;
+      const lootName = c.loot ? LOOT_ITEMS[c.loot]?.name : null;
+
+      html += `
+        <div class="crime-item ${!hasTool || jailed ? "disabled" : ""}">
+          <div class="crime-top">
+            <strong>${c.name}</strong>
+            <span class="badge">${c.minCash.toLocaleString("de-DE")}–${c.maxCash.toLocaleString("de-DE")} €</span>
+          </div>
+          <div class="crime-meta">
+            <span>+${c.xp} XP</span>
+            <span>+${c.heat} Heat</span>
+            <span>Knast: ${Math.round(c.jailChance * 100)}%</span>
+          </div>
+          <div class="crime-req">
+            ${toolInfo ? `<span class="${hasTool ? "ok" : "err"}">Tool: ${toolInfo}</span>` : `<span>Kein Tool nötig</span>`}
+            ${lootName ? `<span class="loot-tag">Loot: ${lootName}</span>` : ""}
+          </div>
+          <button class="btn btn-primary btn-sm btn-do-crime" data-id="${c.id}" ${!hasTool || jailed ? "disabled" : ""}>Ausführen</button>
+        </div>
+      `;
+    }
+    html += `</div></div>`;
+  }
+
+  container.innerHTML = html;
+
+  container.querySelector("#btn-pay-bail")?.addEventListener("click", () => onPayBail());
+  container.querySelector("#btn-breakout")?.addEventListener("click", () => onBreakout());
+  container.querySelectorAll(".btn-bail-other").forEach((btn) => {
+    btn.addEventListener("click", () => onBailOutOther(btn.dataset.uid));
+  });
+  container.querySelectorAll(".btn-do-crime").forEach((btn) => {
+    btn.addEventListener("click", () => onExecuteCrime(btn.dataset.id));
+  });
+}
+
+export function resolveCrimeExecution(me, crimeId) {
+  const crime = CRIMES.find((c) => c.id === crimeId);
+  if (!crime) return { ok: false, msg: "Unbekanntes Verbrechen." };
+  if (isJailed(me)) return { ok: false, msg: "Du sitzt im Knast!" };
+
+  if (crime.tool) {
+    const hasInv = (me.inventory?.[crime.tool] || 0) > 0;
+    const hasLoot = (me.loot?.[crime.tool] || 0) > 0;
+    if (!hasInv && !hasLoot) {
+      return { ok: false, msg: `Dir fehlt das benötigte Tool: ${TOOLS[crime.tool]?.name || crime.tool}` };
+    }
+  }
+
+  const hackerBonus = me.job === "hacker" ? 0.05 : 0;
+  const effectiveJailChance = Math.max(0.02, crime.jailChance - hackerBonus);
+
+  if (Math.random() < effectiveJailChance) {
+    const jailUntil = Date.now() + crime.jailSec * 1000;
+    return {
+      ok: false,
+      jailed: true,
+      jailUntil,
+      heatGain: Math.round(crime.heat * 0.5),
+      msg: `Erwischt bei "${crime.name}"! Du musst für ${crime.jailSec}s in den Knast.`
+    };
+  }
+
+  const dirtyGain = Math.round(crime.minCash + Math.random() * (crime.maxCash - crime.minCash));
+  let lootDropped = null;
+  if (crime.loot && Math.random() < 0.35) {
+    lootDropped = crime.loot;
+  }
+
+  return {
+    ok: true,
+    dirtyGain,
+    xpGain: crime.xp,
+    heatGain: crime.heat,
+    lootDropped,
+    msg: `"${crime.name}" erfolgreich! +${dirtyGain.toLocaleString("de-DE")} € Schwarzgeld (+${crime.xp} XP)${lootDropped ? ` + Loot: ${LOOT_ITEMS[lootDropped].name}` : ""}`
+  };
+}
