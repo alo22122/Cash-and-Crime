@@ -1,5 +1,5 @@
 // Zentraler Hub für alle 16 Torn-Imperium-Systeme
-import { updatePlayer, addEvent, resetDemoState } from "../firebase-service.js";
+import { updatePlayer, addEvent, resetDemoState, createMarketListing } from "../firebase-service.js";
 import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, MEDS, DRUGS, COUNTRIES } from "../data/catalog.js";
 import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp } from "./crimes.js";
 import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel } from "./economy.js";
@@ -18,6 +18,7 @@ import { renderCityMapView, conquerDistrictForGang, resetAllTerritories } from "
 import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
 import { renderExtrasView } from "./extras.js";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
+import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js";
 
 let activeSub = "map";
 let casinoMaxBet = DEFAULT_CASINO_MAX_BET;
@@ -147,6 +148,11 @@ export function renderTornHub({ getState, showToast, force = false }) {
       missions: me.claimedMissions,
       merits: me.meritPoints,
       rpgSkills: me.rpgSkills,
+      boosters: me.boosters,
+      shopBought: me.shopBought,
+      boosterCooldownUntil: me.boosterCooldownUntil,
+      gangBank: me.gangBank,
+      gangUpgrades: me.gangUpgrades,
       eventsLen: activeSub === "social" ? (st.events || []).length : 0
     });
     if (sig === lastRenderSig) return;
@@ -177,6 +183,63 @@ export function renderTornHub({ getState, showToast, force = false }) {
     });
   } else if (activeSub === "skills") {
     renderSkillsView({ container, me });
+  } else if (activeSub === "shop") {
+    renderNpcShopAndInventoryView({
+      container,
+      me,
+      onBuyBooster: async (id) => {
+        const b = BOOSTERS[id];
+        if (!b) return;
+        const curHour = Math.floor(Date.now() / (1000 * 60 * 60));
+        const bought = getHourlyShopCount(me, id);
+        if (bought >= HOURLY_LIMIT) return showToast("Stündliches Limit erreicht!", "err");
+        const spent = spendMoney(me, b.cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        const shopBought = me.shopHour === curHour ? { ...(me.shopBought || {}) } : {};
+        shopBought[id] = bought + 1;
+        const boosters = { ...(me.boosters || {}), [id]: (me.boosters?.[id] || 0) + 1 };
+        playSound("coin");
+        await updatePlayer(me.uid, { ...spent, shopHour: curHour, shopBought, boosters });
+        showToast(`${b.name} gekauft! (${bought + 1}/${HOURLY_LIMIT} diese Stunde)`, "ok");
+      },
+      onUseBooster: async (id) => {
+        const b = BOOSTERS[id];
+        if (!b || (me.boosters?.[id] || 0) < 1) return;
+        const cd = getBoosterCooldownSec(me);
+        if (cd > 0) return showToast(`Booster-Cooldown aktiv: noch ${cd}s warten!`, "err");
+        const boosters = { ...(me.boosters || {}), [id]: me.boosters[id] - 1 };
+        const patch = { boosters, boosterCooldownUntil: Date.now() + BOOSTER_COOLDOWN_MS };
+        if (b.type === "energy") {
+          const maxEn = me.gangUpgrades?.energy ? 110 : 100;
+          patch.energy = Math.min(maxEn, (me.energy ?? 100) + b.amount);
+        } else {
+          patch.nerve = Math.min(30, (me.nerve ?? 30) + b.amount);
+        }
+        playSound("win");
+        await updatePlayer(me.uid, patch);
+        showToast(`${b.name} benutzt! +${b.amount} ${b.type === "energy" ? "Energy" : "Nerve"} (2 Min. Cooldown)`, "ok");
+      },
+      onSellBoosterMarket: async (id) => {
+        const b = BOOSTERS[id];
+        if (!b || (me.boosters?.[id] || 0) < 1) return;
+        const boosters = { ...(me.boosters || {}), [id]: me.boosters[id] - 1 };
+        const price = Math.round(b.cost * 1.4);
+        await updatePlayer(me.uid, { boosters });
+        await createMarketListing({ sellerUid: me.uid, sellerName: me.name, itemKey: id, itemName: b.name, price });
+        playSound("coin");
+        showToast(`${b.name} für ${price} € auf dem Marktplatz angeboten!`, "ok");
+      },
+      onBuyBasicGear: async (slot, id) => {
+        const g = NPC_BASIC_GEAR.find((x) => x.slot === slot && x.id === id);
+        if (!g) return;
+        const spent = spendMoney(me, g.cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        const loadout = { ...(me.loadout || {}), [slot]: id };
+        playSound("coin");
+        await updatePlayer(me.uid, { ...spent, loadout });
+        showToast(`${g.name} gekauft & ausgerüstet!`, "ok");
+      }
+    });
   } else if (activeSub === "crimes") {
     renderCrimesView({
       container,
@@ -569,6 +632,20 @@ export function renderTornHub({ getState, showToast, force = false }) {
       onLeaveGang: async () => {
         await updatePlayer(me.uid, { gangName: null, gangColor: null, faction: null });
         showToast("Gang verlassen.", "ok");
+      },
+      onGangDonate: async (amt) => {
+        const spent = spendMoney(me, amt);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        playSound("coin");
+        await updatePlayer(me.uid, { ...spent, gangBank: (me.gangBank || 0) + amt });
+        showToast(`+${amt} € in die Gang-Kasse eingezahlt!`, "ok");
+      },
+      onBuyGangUpgrade: async (type, cost) => {
+        if ((me.gangBank || 0) < cost) return showToast(`Nicht genug in der Gang-Kasse (${cost} € benötigt)!`, "err");
+        const gangUpgrades = { ...(me.gangUpgrades || {}), [type]: true };
+        playSound("win");
+        await updatePlayer(me.uid, { gangBank: (me.gangBank || 0) - cost, gangUpgrades });
+        showToast(`Gang-Upgrade "${type}" freigeschaltet!`, "ok");
       },
       onBuyHousing: async (houseId) => {
         const h = HOUSING_TIERS.find((x) => x.id === houseId);

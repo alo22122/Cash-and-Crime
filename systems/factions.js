@@ -30,6 +30,8 @@ export function renderFactionsAndEmpireView({
   onCreateGang,
   onJoinGang,
   onLeaveGang,
+  onGangDonate,
+  onBuyGangUpgrade,
   onBuyHousing,
   onVaultTransfer,
   onBuyCompany,
@@ -54,7 +56,15 @@ export function renderFactionsAndEmpireView({
       <h4>🏴‍☠️ Eigene Gang / Syndikat gründen &amp; beitreten</h4>
       <p class="subtitle">Aktuelle Gang: <strong style="color:${me.gangColor || "#f5c451"}">${me.gangName || "Keine Gang"}</strong></p>
       ${me.gangName
-        ? `<button class="btn btn-danger btn-sm" id="btn-leave-gang">Gang verlassen</button>`
+        ? `
+          <div class="btn-row" style="margin-bottom:0.6rem;">
+            <button class="btn btn-primary btn-sm" id="btn-gang-donate">1.000 € in Gang-Kasse einzahlen</button>
+            <button class="btn btn-ghost btn-sm" id="btn-gang-upg-energy" ${(me.gangUpgrades?.energy) ? "disabled" : ""}>Upgrade: +10 Max-Energy (3.000 €)</button>
+            <button class="btn btn-ghost btn-sm" id="btn-gang-upg-crime" ${(me.gangUpgrades?.crime) ? "disabled" : ""}>Upgrade: +10% Crime-Cash (4.000 €)</button>
+            <button class="btn btn-danger btn-sm" id="btn-leave-gang">Gang verlassen</button>
+          </div>
+          <p class="subtitle">Gang-Kasse: <strong>${(me.gangBank || 0).toLocaleString("de-DE")} €</strong></p>
+        `
         : `
           <div class="btn-row" style="margin-top:0.5rem;">
             <input id="new-gang-name" type="text" maxlength="20" placeholder="Gang-Name (z. B. Shadow Kings)" style="flex:1;min-width:160px;" />
@@ -117,6 +127,9 @@ export function renderFactionsAndEmpireView({
     if (name) onCreateGang(name, color);
   });
   container.querySelector("#btn-leave-gang")?.addEventListener("click", () => onLeaveGang());
+  container.querySelector("#btn-gang-donate")?.addEventListener("click", () => onGangDonate(1000));
+  container.querySelector("#btn-gang-upg-energy")?.addEventListener("click", () => onBuyGangUpgrade("energy", 3000));
+  container.querySelector("#btn-gang-upg-crime")?.addEventListener("click", () => onBuyGangUpgrade("crime", 4000));
   container.querySelectorAll(".btn-join-gang").forEach((b) => {
     b.addEventListener("click", () => onJoinGang(b.dataset.name, b.dataset.color));
   });

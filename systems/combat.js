@@ -186,8 +186,17 @@ export function renderCombatView({
   }
   html += `</div></div>`;
 
-  // 4. PvP, Spionage & Kopfgelder
+  // 4. Kopfgeld-Jäger-Board + PvP, Spionage & Kopfgelder
   const others = Object.values(players || {}).filter((p) => p.uid !== me.uid);
+  const activeBounties = Object.values(players || {}).filter((p) => (p.bounty || 0) > 0);
+  if (activeBounties.length > 0) {
+    html += `<div class="card"><h4>🎯 Kopfgeld-Jäger-Board (Aktive Aufträge)</h4><div class="list-grid">`;
+    for (const b of activeBounties) {
+      html += `<div class="list-item"><span>🎯 <strong>${b.name}</strong></span><span class="badge">${b.bounty.toLocaleString("de-DE")} € Belohnung</span></div>`;
+    }
+    html += `</div></div>`;
+  }
+
   html += `<div class="card"><h4>⚔️ PvP-Ziele, Spionage & Hitman-Kopfgeld</h4><div class="list-grid">`;
   for (const target of others) {
     html += `
