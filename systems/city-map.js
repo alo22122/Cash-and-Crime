@@ -1,15 +1,15 @@
 // Neon-City Satelliten-Vektor-Karte (inspiriert vom klassischen Stadtplan: Küste, Insel, Autobahnkreuz, Häuserblöcke, Teardrop-Pins & Gang-Territorien)
 
 export const MAP_DISTRICTS = [
-  { id: "crimes", code: "TT-01", name: "Schatten-Gasse & Knast", pinColor: "#ef4444", x: 24, y: 26, w: 162, h: 96, pinX: 105, pinY: 74 },
-  { id: "economy", code: "TT-02", name: "Industrie-Hafen", pinColor: "#eab308", x: 214, y: 26, w: 172, h: 96, pinX: 300, pinY: 74 },
-  { id: "combat", code: "TT-03", name: "Gym & Klinik", pinColor: "#22c55e", x: 414, y: 26, w: 162, h: 96, pinX: 495, pinY: 74 },
+  { id: "crimes", code: "TT-01", name: "Schatten-Gasse", pinColor: "#ef4444", x: 24, y: 26, w: 162, h: 96, pinX: 105, pinY: 74 },
+  { id: "resources", code: "TT-02", name: "Industrie-Hafen", pinColor: "#eab308", x: 214, y: 26, w: 172, h: 96, pinX: 300, pinY: 74 },
+  { id: "gym", code: "TT-03", name: "Neon-Gym", pinColor: "#22c55e", x: 414, y: 26, w: 162, h: 96, pinX: 495, pinY: 74 },
   { id: "travel", code: "TT-04", name: "Neon-Airport", pinColor: "#a855f7", x: 24, y: 146, w: 162, h: 96, pinX: 105, pinY: 194 },
-  { id: "factions", code: "TT-05", name: "Syndikat-Plaza", pinColor: "#ef4444", x: 214, y: 146, w: 172, h: 96, pinX: 300, pinY: 194 },
+  { id: "gangs", code: "TT-05", name: "Syndikat-Plaza", pinColor: "#ef4444", x: 214, y: 146, w: 172, h: 96, pinX: 300, pinY: 194 },
   { id: "jobs", code: "TT-06", name: "Business-Tower", pinColor: "#eab308", x: 414, y: 146, w: 162, h: 96, pinX: 495, pinY: 194 },
   { id: "racing", code: "TT-07", name: "Speedway-Oval", pinColor: "#a855f7", x: 24, y: 268, w: 162, h: 96, pinX: 105, pinY: 316 },
   { id: "casino", code: "TT-08", name: "Hafen-Insel Casino", pinColor: "#3b82f6", x: 214, y: 268, w: 172, h: 96, pinX: 300, pinY: 316 },
-  { id: "shop", code: "TT-09", name: "Kiosk & Markt", pinColor: "#14b8a6", x: 414, y: 268, w: 162, h: 96, pinX: 495, pinY: 316 }
+  { id: "shop", code: "TT-09", name: "NPC-Kiosk", pinColor: "#14b8a6", x: 414, y: 268, w: 162, h: 96, pinX: 495, pinY: 316 }
 ];
 
 const territoryOwners = {};
@@ -81,9 +81,11 @@ export function renderCityMapView({ container, me, onNavigate, onContestDistrict
         <h4>🗺️ MAP — Neon-City</h4>
         <div class="btn-row">
           <span class="badge" style="color:${me?.gangColor || "#f5c451"}">Gang: ${me?.gangName || "Keine"}</span>
-          <button class="btn btn-ghost btn-sm btn-map-go" data-target="bank_market">🏦 Quick Link: Bank &amp; Markt</button>
+          <button class="btn btn-ghost btn-sm btn-map-go" data-target="bank">🏦 Bank</button>
+          <button class="btn btn-ghost btn-sm btn-map-go" data-target="crafting">🛠️ Werkbank</button>
+          <button class="btn btn-ghost btn-sm btn-map-go" data-target="plantation">🌿 Plantage</button>
           <button class="btn btn-ghost btn-sm btn-map-go" data-target="stocks_view">📈 Börse</button>
-          <button class="btn btn-ghost btn-sm btn-map-go" data-target="social">💬 Social</button>
+          <button class="btn btn-ghost btn-sm btn-map-go" data-target="chat">💬 Chat</button>
         </div>
       </div>
 

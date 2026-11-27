@@ -159,11 +159,11 @@ export const AMMO_TYPES = {
 };
 
 export const MEDS = {
-  bandage: { id: "bandage", name: "Bandagen", cost: 120, heal: 20 },
-  painkiller: { id: "painkiller", name: "Schmerzmittel", cost: 280, heal: 35 },
-  firstAid: { id: "firstAid", name: "First-Aid-Kit", cost: 650, heal: 65 },
-  morphine: { id: "morphine", name: "Morphium", cost: 1400, heal: 100 },
-  rehab: { id: "rehab", name: "Rehab-Serum", cost: 2200, heal: 25, addictionReduce: 40 }
+  bandage: { id: "bandage", name: "Bandagen", cost: 120, heal: 20, reduceSec: 15 },
+  painkiller: { id: "painkiller", name: "Schmerzmittel", cost: 280, heal: 35, reduceSec: 30 },
+  firstAid: { id: "firstAid", name: "First-Aid-Kit", cost: 650, heal: 65, reduceSec: 60 },
+  morphine: { id: "morphine", name: "Morphium", cost: 1400, heal: 100, reduceSec: 120 },
+  rehab: { id: "rehab", name: "Rehab-Serum", cost: 2200, heal: 25, reduceSec: 20, addictionReduce: 40 }
 };
 
 export const DRUGS = {
