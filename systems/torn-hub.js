@@ -12,6 +12,8 @@ import { renderMissionsView, MISSIONS } from "./missions.js";
 import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET } from "./casino.js";
 import { renderSocialView } from "./social.js";
 import { renderAdminView } from "./admin.js";
+import { openSkillChallenge } from "./skill-challenge.js";
+import { renderTutorialBanner } from "./tutorial.js";
 
 let activeSub = "crimes";
 let casinoMaxBet = DEFAULT_CASINO_MAX_BET;
@@ -53,6 +55,18 @@ export function renderTornHub({ getState, showToast }) {
   const me = st.players[st.uid];
   if (!me) return;
 
+  const tutEl = document.getElementById("tutorial-banner");
+  if (tutEl) {
+    renderTutorialBanner({
+      container: tutEl,
+      me,
+      onClaimTutorial: async () => {
+        await updatePlayer(me.uid, { tutorialDone: true, cash: (me.cash || 0) + 1000 });
+        showToast("Tutorial abgeschlossen! +1.000 € Startbonus erhalten!", "ok");
+      }
+    });
+  }
+
   if (activeSub === "crimes") {
     renderCrimesView({
       container,
@@ -60,30 +74,46 @@ export function renderTornHub({ getState, showToast }) {
       players: st.players,
       onExecuteCrime: async (crimeId) => {
         const res = resolveCrimeExecution(me, crimeId);
-        if (!res.ok) {
-          if (res.jailed) {
-            await updatePlayer(me.uid, {
-              jailUntil: res.jailUntil,
-              heat: Math.min(100, (me.heat || 0) + res.heatGain)
-            });
-            await addEvent(`🚔 ${me.name} wurde erwischt und sitzt im Knast!`);
-          }
+        if (!res.ok && !res.jailed) {
           showToast(res.msg, "err");
           return;
         }
-        const loot = { ...(me.loot || {}) };
-        if (res.lootDropped) loot[res.lootDropped] = (loot[res.lootDropped] || 0) + 1;
-        const newXp = (me.xp || 0) + res.xpGain;
-        const newLevel = Math.max(me.level || 1, 1 + Math.floor(newXp / 250));
-        await updatePlayer(me.uid, {
-          dirtyCash: (me.dirtyCash || 0) + res.dirtyGain,
-          xp: newXp,
-          level: newLevel,
-          heat: Math.min(100, (me.heat || 0) + res.heatGain),
-          crimesDone: (me.crimesDone || 0) + 1,
-          loot
+        const difficulty = res.dirtyGain > 5000 ? 3 : res.dirtyGain > 1000 ? 2 : 1;
+        openSkillChallenge({
+          title: "Verbrechen ausführen",
+          difficulty,
+          onSuccess: async () => {
+            if (!res.ok && res.jailed) {
+              await updatePlayer(me.uid, {
+                jailUntil: res.jailUntil,
+                heat: Math.min(100, (me.heat || 0) + res.heatGain)
+              });
+              await addEvent(`🚔 ${me.name} wurde erwischt und sitzt im Knast!`);
+              showToast(res.msg, "err");
+              return;
+            }
+            const loot = { ...(me.loot || {}) };
+            if (res.lootDropped) loot[res.lootDropped] = (loot[res.lootDropped] || 0) + 1;
+            const newXp = (me.xp || 0) + res.xpGain;
+            const newLevel = Math.max(me.level || 1, 1 + Math.floor(newXp / 250));
+            await updatePlayer(me.uid, {
+              dirtyCash: (me.dirtyCash || 0) + res.dirtyGain,
+              xp: newXp,
+              level: newLevel,
+              heat: Math.min(100, (me.heat || 0) + res.heatGain),
+              crimesDone: (me.crimesDone || 0) + 1,
+              loot
+            });
+            showToast(res.msg, "ok");
+          },
+          onFail: async () => {
+            await updatePlayer(me.uid, {
+              jailUntil: Date.now() + 60000,
+              heat: Math.min(100, (me.heat || 0) + 8)
+            });
+            showToast("Skill-Check verfehlt! 60s Knast!", "err");
+          }
         });
-        showToast(res.msg, "ok");
       },
       onPayBail: async () => {
         const cost = getBailCost(me);
