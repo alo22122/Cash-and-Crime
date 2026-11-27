@@ -14,7 +14,7 @@ import { renderSocialView } from "./social.js";
 import { renderAdminView } from "./admin.js";
 import { openSkillChallenge } from "./skill-challenge.js";
 import { renderTutorialBanner } from "./tutorial.js";
-import { renderCityMapView, conquerDistrictForGang, resetAllTerritories } from "./city-map.js?v=20";
+import { renderCityMapView, conquerDistrictForGang, sabotageDistrict, forceTakeoverDistrict, fortifyDistrict, getTerritoryOwner, getGangOwnedDistricts, respawnMapLootSpot, MAP_DISTRICTS, resetAllTerritories } from "./city-map.js?v=21";
 import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
 import { renderExtrasView } from "./extras.js";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
@@ -174,6 +174,8 @@ export function renderTornHub({ getState, showToast, force = false }) {
       raceCooldownUntil: me.raceCooldownUntil,
       lottoCooldownUntil: me.lottoCooldownUntil,
       ocCooldownUntil: me.ocCooldownUntil,
+      districtTaxCooldownUntil: me.districtTaxCooldownUntil,
+      mapLootCooldownUntil: me.mapLootCooldownUntil,
       gangBank: me.gangBank,
       gangUpgrades: me.gangUpgrades,
       bankInvest: me.bankInvest,
@@ -510,14 +512,147 @@ export function renderTornHub({ getState, showToast, force = false }) {
         }
       },
       onContestDistrict: async (distId) => {
-        if (!me.gangName) return showToast("Gründe oder tritt erst einer Gang unter 'Kartelle & Imperium' bei!", "err");
+        if (!me.gangName) return showToast("Gründe oder tritt erst einer Gang unter 'Gangs' bei!", "err");
         const curEn = me.energy ?? 100;
         if (curEn < 10) return showToast("Nicht genug Energy (10 benötigt)!", "err");
-        conquerDistrictForGang(distId, me.gangName, me.gangColor || "#ef4444");
+        const dist = MAP_DISTRICTS.find((d) => d.id === distId);
+        openSkillChallenge({
+          title: `Straßenkampf-Sturm: ${dist?.name || distId} (-10 Energy)`,
+          difficulty: 2,
+          mode: "timing",
+          onSuccess: async () => {
+            const res = conquerDistrictForGang(distId, me.gangName, me.gangColor || "#ef4444", me.uid, me.name, 35);
+            playSound("win");
+            await updatePlayer(me.uid, { energy: curEn - 10, xp: (me.xp || 0) + 35 });
+            if (res.captured) {
+              await addEvent(`🏴‍☠️ ${me.gangName} (${me.name}) hat ${dist?.name || distId} im Sturm erobert!`);
+              showToast(`🎉 ${dist?.name || distId} für ${me.gangName} EROBERT!`, "ok");
+            } else if (res.reinforced) {
+              showToast(`Bezirk verstärkt! Kontrolle jetzt bei ${res.pct}%!`, "ok");
+            } else {
+              await addEvent(`⚔️ ${me.name} (${me.gangName}) greift ${dist?.name || distId} an (-${res.dmg}% Kontrolle)!`);
+              showToast(`Sturm geglückt! Feindliche Kontrolle auf ${res.pct}% gesenkt!`, "ok");
+            }
+            renderTornHub({ getState, showToast, force: true });
+          },
+          onFail: async () => {
+            playSound("fail");
+            await updatePlayer(me.uid, { energy: curEn - 10, hp: Math.max(15, (me.hp ?? 100) - 15) });
+            showToast("Sturm abgewehrt! -10 Energy, -15 HP.", "err");
+            renderTornHub({ getState, showToast, force: true });
+          }
+        });
+      },
+      onSabotageDistrict: async (distId) => {
+        if (!me.gangName) return showToast("Du brauchst eine Gang für Sabotage!", "err");
+        const curNv = me.nerve ?? 30;
+        if (curNv < 8) return showToast("8 Nerve für Sabotage benötigt!", "err");
+        const haveExp = me.intermediates?.explosives || 0;
+        if (haveExp < 1) return showToast("Du brauchst 1× Sprengstoff (an der Werkbank craften)!", "err");
+        const dist = MAP_DISTRICTS.find((d) => d.id === distId);
+        const intermediates = { ...(me.intermediates || {}), explosives: haveExp - 1 };
+        const res = sabotageDistrict(distId, me.gangName, me.gangColor || "#ef4444", me.uid, me.name);
         playSound("win");
-        await updatePlayer(me.uid, { energy: curEn - 10 });
-        await addEvent(`🏴‍☠️ ${me.name} (${me.gangName}) kämpft um Bezirk ${distId}!`);
-        showToast(`Einfluss für ${me.gangName} verschoben! (-10 Energy)`, "ok");
+        await updatePlayer(me.uid, { nerve: curNv - 8, intermediates, xp: (me.xp || 0) + 50 });
+        await addEvent(`💣 ${me.name} (${me.gangName}) sabotiert ${dist?.name || distId}!${res.destroyedShield ? " Verteidigungs-Schild zerstört!" : ""}`);
+        showToast(res.captured ? `💣 BOOM! ${dist?.name} sabotiert & EROBERT!` : `💣 Sabotage geglückt! -50% Kontrolle${res.destroyedShield ? " & -1 Schild!" : "!"}`, "ok");
+        renderTornHub({ getState, showToast, force: true });
+      },
+      onBribeDistrict: async (distId) => {
+        if (!me.gangName) return showToast("Du brauchst eine Gang!", "err");
+        if ((me.gangBank || 0) < 1500) return showToast("1.500 € in der Gang-Kasse benötigt!", "err");
+        const dist = MAP_DISTRICTS.find((d) => d.id === distId);
+        const res = conquerDistrictForGang(distId, me.gangName, me.gangColor || "#ef4444", me.uid, me.name, 30);
+        playSound("coin");
+        await updatePlayer(me.uid, { gangBank: (me.gangBank || 0) - 1500 });
+        await addEvent(`💸 ${me.gangName} besticht Wachen in ${dist?.name || distId}!`);
+        showToast(res.captured ? `💸 Bestechung geglückt! ${dist?.name} übernommen!` : `💸 Wachen geschmiert! Feindliche Kontrolle auf ${res.pct}% gesenkt.`, "ok");
+        renderTornHub({ getState, showToast, force: true });
+      },
+      onBossDuelDistrict: async (distId) => {
+        if (!me.gangName) return showToast("Du brauchst eine Gang für ein Boss-Duell!", "err");
+        const curEn = me.energy ?? 100;
+        if (curEn < 15) return showToast("15 Energy für ein Boss-Duell benötigt!", "err");
+        const dist = MAP_DISTRICTS.find((d) => d.id === distId);
+        const owner = getTerritoryOwner(distId);
+        const enemyPlayer = owner?.ownerUid ? st.players?.[owner.ownerUid] : null;
+        openSkillChallenge({
+          title: `👑 Boss-Duell um ${dist?.name || distId} (-15 Energy)`,
+          difficulty: 3,
+          mode: "timing",
+          onSuccess: async () => {
+            const myPow = calcBattlePower(me) * (0.95 + Math.random() * 0.35);
+            const enPow = (enemyPlayer ? calcBattlePower(enemyPlayer) : 140) * (0.85 + Math.random() * 0.3);
+            if (myPow >= enPow) {
+              forceTakeoverDistrict(distId, me.gangName, me.gangColor || "#ef4444", me.uid, me.name);
+              playSound("win");
+              await updatePlayer(me.uid, { energy: curEn - 15, pvpWins: (me.pvpWins || 0) + 1, xp: (me.xp || 0) + 90 });
+              await addEvent(`👑 ${me.name} (${me.gangName}) besiegt den Boss von ${dist?.name || distId} im Duell — SOFORT-ÜBERNAHME!`);
+              showToast(`👑 BOSS-DUELL GEWONNEN! ${dist?.name} gehört sofort ${me.gangName}!`, "ok");
+            } else {
+              playSound("siren");
+              await updatePlayer(me.uid, { energy: curEn - 15, hp: 15, hospitalUntil: Date.now() + 60000 });
+              showToast(`👑 Boss-Duell knapp verloren (Stärke ${Math.round(myPow)} vs ${Math.round(enPow)})! 60s Krankenhaus.`, "err");
+            }
+            renderTornHub({ getState, showToast, force: true });
+          },
+          onFail: async () => {
+            playSound("siren");
+            await updatePlayer(me.uid, { energy: curEn - 15, hp: 15, hospitalUntil: Date.now() + 60000 });
+            showToast("👑 Im Boss-Duell niedergestreckt! 60s Krankenhaus!", "err");
+            renderTornHub({ getState, showToast, force: true });
+          }
+        });
+      },
+      onFortifyDistrict: async (distId) => {
+        if (!me.gangName) return;
+        if ((me.gangBank || 0) < 1200) return showToast("1.200 € in der Gang-Kasse benötigt!", "err");
+        const ok = fortifyDistrict(distId);
+        if (!ok) return showToast("Bezirk hat bereits maximales Schild-Level (3/3)!", "err");
+        playSound("win");
+        await updatePlayer(me.uid, { gangBank: (me.gangBank || 0) - 1200 });
+        showToast("🛡️ Bezirk befestigt! +1 Verteidigungs-Schild & +15% Kontrolle!", "ok");
+        renderTornHub({ getState, showToast, force: true });
+      },
+      onClaimDistrictTaxes: async () => {
+        if (!me.gangName) return;
+        if (Date.now() < (me.districtTaxCooldownUntil || 0)) return showToast("Steuern noch im Cooldown (3 Min.)!", "err");
+        const owned = getGangOwnedDistricts(me.gangName);
+        if (!owned.length) return showToast("Deine Gang besitzt noch keine Bezirke!", "err");
+        const totalTax = owned.reduce((sum, d) => sum + d.tax, 0);
+        playSound("coin");
+        await updatePlayer(me.uid, {
+          cash: (me.cash || 0) + totalTax,
+          districtTaxCooldownUntil: Date.now() + 180000
+        });
+        showToast(`💰 Bezirks-Steuern für ${owned.length} Bezirke abgeholt: +${totalTax.toLocaleString("de-DE")} €!`, "ok");
+        renderTornHub({ getState, showToast, force: true });
+      },
+      onCollectMapLoot: async (lootId) => {
+        if (Date.now() < (me.mapLootCooldownUntil || 0)) return showToast("Stadt-Fund noch im Cooldown (2 Min.)!", "err");
+        const curEn = me.energy ?? 100;
+        if (curEn < 2) return showToast("2 Energy zum Durchsuchen benötigt!", "err");
+        respawnMapLootSpot(lootId);
+        const r = Math.random();
+        const patch = { energy: curEn - 2, mapLootCooldownUntil: Date.now() + 120000 };
+        let msg = "";
+        if (r < 0.45) {
+          const gain = 120 + Math.floor(Math.random() * 220);
+          patch.cash = (me.cash || 0) + gain;
+          msg = `🎁 Stadt-Fund: +${gain} € Bargeld gefunden!`;
+        } else if (r < 0.8) {
+          const matPool = ["iron", "copper", "silicon", "chemicals", "plants"];
+          const mat = matPool[Math.floor(Math.random() * matPool.length)];
+          const qty = 2 + Math.floor(Math.random() * 3);
+          patch.resources = { ...(me.resources || {}), [mat]: (me.resources?.[mat] || 0) + qty };
+          msg = `🎁 Stadt-Fund: +${qty}× ${RESOURCES[mat]?.name || mat} gefunden!`;
+        } else {
+          patch.inventory = { ...(me.inventory || {}), lockpick: (me.inventory?.lockpick || 0) + 1 };
+          msg = `🎁 Stadt-Fund: 1× Dietrich-Set gefunden!`;
+        }
+        playSound("coin");
+        await updatePlayer(me.uid, patch);
+        showToast(msg, "ok");
         renderTornHub({ getState, showToast, force: true });
       }
     });
