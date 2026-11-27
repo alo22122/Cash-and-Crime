@@ -155,7 +155,7 @@ async function boot() {
     const password = document.getElementById("auth-password").value;
     const name = document.getElementById("player-name").value.trim() || "Spieler";
     const code = document.getElementById("lobby-code").value.trim().toUpperCase() || "KLA7";
-    const role = document.querySelector('input[name="role"]:checked').value;
+    const role = document.querySelector('input[name="role"]:checked')?.value || "none";
 
     try {
       if (authMode === "register") {
