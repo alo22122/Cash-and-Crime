@@ -369,6 +369,32 @@
               <h4 style="margin-bottom:6px">📈 Preis-Historie (Letzte Verkäufe)</h4>
               <div id="market-history-list" class="resource-chips"></div>
             </div>
+            <div style="margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08)">
+              <div class="market-head">
+                <h4>📋 Auftrags-Brett (Kaufgesuche: „Suche Item X“)</h4>
+                <form id="buy-order-form" class="inline-form">
+                  <select id="buy-order-key">
+                    <option value="ak47">AK-47</option>
+                    <option value="sniper">Scharfschützengewehr</option>
+                    <option value="railgun">Plasma-Railgun</option>
+                    <option value="tacticalVest">Taktische Weste</option>
+                    <option value="juggernaut">Juggernaut-Anzug</option>
+                    <option value="exoSuit">Cyber-Exo-Anzug</option>
+                    <option value="c4">C4-Ladung</option>
+                    <option value="xanax">Xanax</option>
+                    <option value="coke">Koks</option>
+                    <option value="energyDrink">Energy-Drink</option>
+                    <option value="hackKit">Hacking-Kit</option>
+                    <option value="drill">Tresor-Bohrer</option>
+                    <option value="steelPlates">Stahlplatten</option>
+                    <option value="microchips">Mikrochips</option>
+                  </select>
+                  <input id="buy-order-price" type="number" min="200" step="100" value="5000" placeholder="Biete €" required />
+                  <button type="submit" class="btn btn-gold btn-sm">Auftrag aufgeben</button>
+                </form>
+              </div>
+              <div id="buy-orders-list" class="market-list" style="margin-top:8px"></div>
+            </div>
           </div>
         </section>
 
@@ -448,6 +474,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=28"></script>
+  <script type="module" src="./app.js?v=29"></script>
 </body>
 </html>

@@ -13,7 +13,7 @@ import {
   getUid
 } from "./firebase-service.js";
 import { startHackMinigame, startSafeMinigame, runCrashRound } from "./minigames.js";
-import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=28";
+import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=29";
 import { CITY_STOCKS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, MEDS, DRUGS, TOOLS, RESOURCES, INTERMEDIATES } from "./data/catalog.js?v=24";
 import { BOOSTERS } from "./systems/npc-shop.js?v=26";
 import { getHouseMaxEnergy } from "./systems/factions.js";
@@ -755,6 +755,87 @@ function applyMarketItemToPlayer(player, m, meta, qty) {
   return patch;
 }
 
+function getBuyOrders() {
+  try { return JSON.parse(localStorage.getItem("cc_buy_orders") || "[]"); } catch { return []; }
+}
+
+function saveBuyOrders(list) {
+  localStorage.setItem("cc_buy_orders", JSON.stringify(list));
+}
+
+function hasItemForOrder(player, itemKey, meta) {
+  if (!player) return false;
+  if (meta.bucket === "gear") {
+    return (player.ownedGear?.[meta.slot] || []).includes(itemKey) && player.loadout?.[meta.slot] !== itemKey;
+  }
+  return (player[meta.bucket]?.[itemKey] || 0) >= 1;
+}
+
+function consumeItemForOrder(player, itemKey, meta) {
+  if (meta.bucket === "gear") {
+    const nextList = (player.ownedGear?.[meta.slot] || []).filter((x) => x !== itemKey);
+    return { ownedGear: { ...(player.ownedGear || {}), [meta.slot]: nextList } };
+  }
+  const cur = player[meta.bucket] || {};
+  return { [meta.bucket]: { ...cur, [itemKey]: Math.max(0, (cur[itemKey] || 0) - 1) } };
+}
+
+function renderBuyOrders() {
+  const list = document.getElementById("buy-orders-list");
+  const me = getMe();
+  if (!list || !me) return;
+  const orders = getBuyOrders();
+  list.innerHTML = "";
+  if (orders.length === 0) {
+    list.innerHTML = `<p class="muted">Keine offenen Kaufgesuche. Stelle ein Gesuch auf, wenn du etwas Bestimmtes suchst!</p>`;
+    return;
+  }
+  for (const o of orders) {
+    const meta = resolveMarketItemMeta(o.itemKey, o.itemName);
+    const isMine = o.buyerUid === me.uid;
+    const canDeliver = !isMine && hasItemForOrder(me, o.itemKey, meta);
+    const row = document.createElement("div");
+    row.className = "row-item";
+    row.innerHTML = `
+      <div class="row-info">
+        <strong>🔍 Suche 1× ${meta.name} — Zahle ${fmt(o.price)}</strong>
+        <span>Auftraggeber: ${o.buyerName}</span>
+      </div>
+      <button class="btn ${isMine ? "btn-ghost" : canDeliver ? "btn-gold" : "btn-ghost"} btn-sm" ${!isMine && !canDeliver ? "disabled" : ""}>
+        ${isMine ? "Zurückziehen" : canDeliver ? "✓ Liefern & Kassieren" : "Item nicht im Schrank"}
+      </button>
+    `;
+    row.querySelector("button").addEventListener("click", async () => {
+      const latest = getMe();
+      const curOrders = getBuyOrders();
+      const idx = curOrders.findIndex((x) => x.id === o.id);
+      if (idx === -1) return renderBuyOrders();
+      if (isMine) {
+        curOrders.splice(idx, 1);
+        saveBuyOrders(curOrders);
+        await updatePlayer(latest.uid, { bank: (latest.bank || 0) + o.price });
+        showToast(`Auftrag zurückgezogen (+${fmt(o.price)} erstattet).`, "warn");
+        return renderBuyOrders();
+      }
+      if (!hasItemForOrder(latest, o.itemKey, meta)) return showToast("Item nicht (abgelegt) im Inventar!", "err");
+      const removePatch = consumeItemForOrder(latest, o.itemKey, meta);
+      await updatePlayer(latest.uid, { ...removePatch, bank: (latest.bank || 0) + o.price });
+      const buyer = state.players[o.buyerUid];
+      if (buyer) {
+        const givePatch = applyMarketItemToPlayer(buyer, { itemKey: o.itemKey }, meta, 1);
+        await updatePlayer(buyer.uid, givePatch);
+      }
+      recordMarketSale(meta.name, o.price);
+      curOrders.splice(idx, 1);
+      saveBuyOrders(curOrders);
+      showToast(`1× ${meta.name} geliefert! +${fmt(o.price)} auf die Bank!`, "ok");
+      await addEvent(`📋 ${latest.name} hat 1× ${meta.name} an ${o.buyerName} geliefert (${fmt(o.price)})!`, "economy");
+      renderBuyOrders();
+    });
+    list.appendChild(row);
+  }
+}
+
 let marketFilterWired = false;
 function renderMarket() {
   const list = document.getElementById("market-list");
@@ -770,7 +851,26 @@ function renderMarket() {
     searchEl?.addEventListener("input", () => renderMarket());
     catEl?.addEventListener("change", () => renderMarket());
     sortEl?.addEventListener("change", () => renderMarket());
+    const buyForm = document.getElementById("buy-order-form");
+    buyForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const latest = getMe();
+      if (!latest) return;
+      const itemKey = document.getElementById("buy-order-key")?.value;
+      const price = Math.max(200, Math.round(Number(document.getElementById("buy-order-price")?.value || 0)));
+      const meta = resolveMarketItemMeta(itemKey, itemKey);
+      const spent = spendCleanMoney(latest, price);
+      if (!spent) return showToast("Nicht genug sauberes Geld für dieses Kaufgesuch!", "err");
+      await updatePlayer(latest.uid, spent);
+      const orders = getBuyOrders();
+      orders.unshift({ id: `bo_${Date.now()}`, buyerUid: latest.uid, buyerName: latest.name, itemKey, itemName: meta.name, price });
+      saveBuyOrders(orders);
+      showToast(`Auftrag „Suche ${meta.name} für ${fmt(price)}“ aufgegeben!`, "ok");
+      renderBuyOrders();
+    });
   }
+
+  renderBuyOrders();
 
   if (histEl) {
     const hist = getMarketHistory();

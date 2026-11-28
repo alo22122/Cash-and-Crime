@@ -8,7 +8,7 @@ import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
 import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=28";
 import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js?v=24";
-import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET } from "./casino.js?v=24";
+import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET, getCasinoJackpot, addCasinoJackpot, resetCasinoJackpot } from "./casino.js?v=29";
 import { renderSocialView } from "./social.js";
 import { renderAdminView } from "./admin.js";
 import { openSkillChallenge } from "./skill-challenge.js";
@@ -22,6 +22,11 @@ import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
 import { renderCraftingTableView } from "./crafting.js?v=25";
 import { renderPlantationView, PLANT_STRAINS, getPotProgress, getQualityLabel, getWaterCooldownSec, MAX_WATER_PER_POT, stopPlantationTimer } from "./plantation.js?v=24";
 import { renderProfileView } from "./profile.js?v=28";
+
+export function hasGangPerk(me, districtId) {
+  if (!me?.gangName) return false;
+  return getGangOwnedDistricts(me.gangName).some((d) => d.id === districtId);
+}
 
 const CITY_EVENTS = [
   { id: "gym_hour", icon: "🏋️", title: "Gym-Happy-Hour", desc: "+35% Trainings-Gains im Gym!" },
@@ -1720,7 +1725,8 @@ export function renderTornHub({ getState, showToast, force = false }) {
         const curEn = me.energy ?? 100;
         if (curEn < 15) return showToast("Nicht genug Energy (15 benötigt)!", "err");
         const hasAirstrip = Boolean(me.houseUpgrades?.airstrip || me.housing === "island");
-        const effCost = hasAirstrip ? 0 : c.cost;
+        const airportDisc = hasGangPerk(me, "airport") ? 0.8 : 1.0;
+        const effCost = hasAirstrip ? 0 : Math.round(c.cost * airportDisc);
         const effMin = hasAirstrip ? Math.round(c.min * 0.65) : c.min;
         const spent = effCost > 0 ? spendMoney(me, effCost) : {};
         if (effCost > 0 && !spent) return showToast("Nicht genug Geld für den Flug!", "err");
@@ -2252,12 +2258,20 @@ export function renderTornHub({ getState, showToast, force = false }) {
       onPlayCasino: async (game, bet, setResult) => {
         const spent = spendMoney(me, bet);
         if (!spent) return showToast("Nicht genug Geld!", "err");
+        addCasinoJackpot(Math.max(10, Math.round(bet * 0.05)));
         const res = resolveCasinoGame(game, bet);
+        let jackpotBonus = 0;
+        if (res.jackpotHit) {
+          jackpotBonus = getCasinoJackpot();
+          resetCasinoJackpot();
+          await addEvent(`💎 JACKPOT! ${me.name} räumt ${jackpotBonus.toLocaleString("de-DE")} € im Neon-Casino ab!`);
+          showToast(`💎 NEON-JACKPOT GEKNACKT! +${jackpotBonus.toLocaleString("de-DE")} €!`, "ok");
+        }
         playSound(res.win > 0 ? "coin" : "fail");
-        const patch = { ...spent, cash: (spent.cash || 0) + res.win };
+        const patch = { ...spent, cash: (spent.cash || 0) + res.win + jackpotBonus };
         if (res.hospital) patch.hospitalUntil = Date.now() + 90000;
         await updatePlayer(me.uid, patch);
-        setResult(res.msg);
+        setResult(jackpotBonus > 0 ? `${res.msg} (+${jackpotBonus.toLocaleString("de-DE")} € Jackpot!)` : res.msg);
       }
     });
   } else if (activeSub === "extras" || activeSub === "newspaper" || activeSub === "events" || activeSub === "auction") {
