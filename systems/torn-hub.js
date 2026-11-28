@@ -2,8 +2,8 @@
 import { updatePlayer, addEvent, resetDemoState, createMarketListing } from "../firebase-service.js";
 import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, AMMO_TYPES, WEAPON_MODS, WEAPON_RARITIES, MEDS, DRUGS, HAPPY_ITEMS, COUNTRIES } from "../data/catalog.js?v=24";
 import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp, getCrimeMinigameMode, isJailed, getJailRemainingSec } from "./crimes.js";
-import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=24";
-import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=24";
+import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=25";
+import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=25";
 import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js?v=24";
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
 import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=24";
@@ -17,9 +17,9 @@ import { renderCityMapView, conquerDistrictForGang, sabotageDistrict, forceTakeo
 import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
 import { renderExtrasView } from "./extras.js";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
-import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=24";
+import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=25";
 import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
-import { renderCraftingTableView } from "./crafting.js?v=24";
+import { renderCraftingTableView } from "./crafting.js?v=25";
 import { renderPlantationView, PLANT_STRAINS, getPotProgress, getQualityLabel, getWaterCooldownSec, MAX_WATER_PER_POT, stopPlantationTimer } from "./plantation.js?v=24";
 
 let activeSub = "map";
@@ -818,6 +818,21 @@ export function renderTornHub({ getState, showToast, force = false }) {
         await updatePlayer(me.uid, { loadout, ownedGear });
         showToast("Item in den Ausrüstungs-Schrank abgelegt.", "ok");
       },
+      onSellGearMarket: async (slot, id) => {
+        const map = { primary: WEAPONS_PRIMARY, melee: WEAPONS_MELEE, throwable: WEAPONS_THROWABLE, body: ARMOR_BODY, helmet: ARMOR_HELMET };
+        const item = map[slot]?.[id];
+        if (!item) return;
+        const ownedList = me.ownedGear?.[slot] || [];
+        if (!ownedList.includes(id)) return showToast("Item nicht im Schrank gefunden.", "err");
+        if (me.loadout?.[slot] === id) return showToast("Lege das Item erst ab, bevor du es verkaufst!", "err");
+        const price = Math.max(100, Math.round((item.cost || 1000) * 1.1));
+        const nextOwned = ownedList.filter(x => x !== id);
+        const ownedGear = { ...(me.ownedGear || {}), [slot]: nextOwned };
+        playSound("coin");
+        await updatePlayer(me.uid, { ownedGear });
+        await createMarketListing({ sellerUid: me.uid, sellerName: me.name, itemKey: id, itemName: item.name, price });
+        showToast(`${item.name} für $${price.toLocaleString()} auf dem Marktplatz inseriert!`, "ok");
+      },
       onUseMed: async (id) => {
         const m = MEDS[id];
         if (!m || (me.meds?.[id] || 0) < 1) return;
@@ -1469,6 +1484,10 @@ export function renderTornHub({ getState, showToast, force = false }) {
           playSound("click");
           await updatePlayer(me.uid, { loadout });
           return showToast(`${item.name} aus dem Schrank ausgerüstet!`, "ok");
+        }
+        const STARTER_GEAR_IDS = new Set(["pistol", "knuckles", "knife", "leather", "moto", "flashbang", "smoke"]);
+        if (!STARTER_GEAR_IDS.has(id)) {
+          return showToast("Nur Starter-Waffen im NPC-Shop! Bessere Ausrüstung gibt's an der Werkbank oder am Spieler-Marktplatz.", "err");
         }
         const spent = spendMoney(me, item.cost);
         if (!spent) return showToast("Nicht genug Geld!", "err");

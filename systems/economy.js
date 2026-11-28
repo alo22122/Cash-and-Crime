@@ -15,9 +15,22 @@ export const MATERIAL_CRAFTABLES = [
   { id: "craft_ammo_ap", name: "10× Armor-Piercing Munition", type: "ammo", targetId: "ap", qty: 10, reqLvl: 3, recipe: { ammoCasings: 3, steelPlates: 1, gunpowder: 2 } },
   { id: "craft_bandage", name: "2× Bandagen", type: "med", targetId: "bandage", qty: 2, reqLvl: 1, recipe: { plants: 2, synthetics: 1 } },
   { id: "craft_firstaid", name: "1× First-Aid-Kit", type: "med", targetId: "firstAid", qty: 1, reqLvl: 2, recipe: { plants: 3, chemicals: 2, synthetics: 1 } },
+  { id: "craft_uzi", name: "Uzi SMG", type: "equip", slot: "primary", targetId: "uzi", qty: 1, reqLvl: 2, recipe: { steelPlates: 2, copper: 3 } },
+  { id: "craft_shotgun", name: "Pump-Shotgun", type: "equip", slot: "primary", targetId: "shotgun", qty: 1, reqLvl: 3, recipe: { steelPlates: 3, wood: 3 } },
   { id: "craft_ak47", name: "AK-47 Sturmgewehr", type: "equip", slot: "primary", targetId: "ak47", qty: 1, reqLvl: 4, recipe: { steelPlates: 5, wood: 4, microchips: 1 } },
+  { id: "craft_sniper", name: "Scharfschützengewehr", type: "equip", slot: "primary", targetId: "sniper", qty: 1, reqLvl: 5, recipe: { steelPlates: 6, microchips: 3, silicon: 2 } },
+  { id: "craft_minigun", name: "Vulcan Minigun", type: "equip", slot: "primary", targetId: "minigun", qty: 1, reqLvl: 7, recipe: { steelPlates: 12, microchips: 6, lithium: 4 } },
+  { id: "craft_railgun", name: "Neon-Railgun (Endgame)", type: "equip", slot: "primary", targetId: "railgun", qty: 1, reqLvl: 9, recipe: { steelPlates: 18, microchips: 12, gold: 8, lithium: 6 } },
+  { id: "craft_katana", name: "Katana", type: "equip", slot: "melee", targetId: "katana", qty: 1, reqLvl: 3, recipe: { steelPlates: 3, coal: 4 } },
+  { id: "craft_plasma", name: "Plasma-Klinge", type: "equip", slot: "melee", targetId: "plasmaBlade", qty: 1, reqLvl: 7, recipe: { steelPlates: 6, microchips: 5, lithium: 4 } },
+  { id: "craft_kevlar_light", name: "Leichte Kevlar", type: "equip", slot: "body", targetId: "lightKevlar", qty: 1, reqLvl: 2, recipe: { kevlar: 2, synthetics: 1 } },
   { id: "craft_kevlar", name: "Taktische Weste", type: "equip", slot: "body", targetId: "tacticalVest", qty: 1, reqLvl: 3, recipe: { kevlar: 4, synthetics: 2, steelPlates: 2 } },
+  { id: "craft_juggernaut", name: "Juggernaut-Anzug", type: "equip", slot: "body", targetId: "juggernaut", qty: 1, reqLvl: 6, recipe: { kevlar: 10, steelPlates: 8, synthetics: 4 } },
+  { id: "craft_exo", name: "Cyber-Exo-Anzug", type: "equip", slot: "body", targetId: "exoSuit", qty: 1, reqLvl: 8, recipe: { kevlar: 14, steelPlates: 12, microchips: 8, lithium: 5 } },
+  { id: "craft_ballistic", name: "Ballistischer Helm", type: "equip", slot: "helmet", targetId: "ballistic", qty: 1, reqLvl: 3, recipe: { kevlar: 3, steelPlates: 2 } },
+  { id: "craft_titan", name: "Titan-Kampfhelm", type: "equip", slot: "helmet", targetId: "titanHelmet", qty: 1, reqLvl: 8, recipe: { steelPlates: 10, kevlar: 6, microchips: 4 } },
   { id: "craft_frag", name: "Splittergranate", type: "equip", slot: "throwable", targetId: "frag", qty: 1, reqLvl: 3, recipe: { explosives: 1, steelPlates: 1 } },
+  { id: "craft_c4", name: "C4-Ladung", type: "equip", slot: "throwable", targetId: "c4", qty: 1, reqLvl: 5, recipe: { explosives: 3, microchips: 2 } },
   { id: "craft_miner", name: "USB-ASIC Miner", type: "rig", targetId: "usbMiner", qty: 1, reqLvl: 2, recipe: { microchips: 2, copper: 2 } }
 ];
 

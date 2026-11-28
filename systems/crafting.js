@@ -1,6 +1,6 @@
 // Moderne, übersichtliche Werkbank mit Fokus-Vorschau, 1x/3x Craften & klarem Rezept-Katalog
 import { RESOURCES, INTERMEDIATES, TOOLS, DRUGS } from "../data/catalog.js?v=24";
-import { MATERIAL_CRAFTABLES, getCraftReqLevel, canAffordRecipe } from "./economy.js?v=24";
+import { MATERIAL_CRAFTABLES, getCraftReqLevel, canAffordRecipe } from "./economy.js?v=25";
 import { getSkillLevel } from "./skills.js";
 
 export const MAT_ICONS = {

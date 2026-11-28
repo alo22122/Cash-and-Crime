@@ -236,11 +236,22 @@ export function renderCombatView({
 
   // 2. 5-Slot-Loadout, Waffen-Upgrades (+1..+5), Munition & Mods
   const upgCost = (primUpg + 1) * 25000;
+  const STARTER_GEAR_IDS = new Set(["pistol", "knuckles", "knife", "leather", "moto", "flashbang", "smoke"]);
+  const renderGearBtn = (slot, id, cost) => {
+    if (STARTER_GEAR_IDS.has(id)) {
+      return `<button class="btn btn-ghost btn-sm btn-buy-eq" data-slot="${slot}" data-id="${id}">Starter kaufen (${cost.toLocaleString("de-DE")} €)</button>`;
+    }
+    return `<span class="badge" style="color:#f5c451;margin-top:4px">🏭 Spieler-Wirtschaft (Werkbank / Marktplatz)</span>`;
+  };
   html += `
     <div class="card">
       <div class="card-head">
         <h4>🔫 Arsenal, Munition &amp; Waffen-Upgrades</h4>
         <span class="badge">Primär-Upgrade: +${primUpg}/5 (+${primUpg * 12}% DMG)</span>
+      </div>
+      <div class="how-to-box" style="margin:8px 0">
+        <strong>ℹ️ Spieler-basierte Wirtschaft:</strong>
+        <span>Beim NPC gibt es <b>nur Starter-Ausrüstung</b>! Alle besseren Waffen &amp; Rüstungen müssen von <b>Spielern gecraftet</b> (Werkbank) oder auf dem <b>Spieler-Marktplatz / Auktionshaus</b> gehandelt werden.</span>
       </div>
       <div class="resource-chips">
         <span class="chip">Primär: <strong>${eq.primary ? WEAPONS_PRIMARY[eq.primary]?.name : "Keine"}</strong> ${primUpg > 0 ? `(+${primUpg})` : ""}</span>
@@ -264,33 +275,33 @@ export function renderCombatView({
           <div class="crime-item">
             <div class="crime-top"><strong>${w.name}</strong><span class="badge">DMG ${w.dmg}</span></div>
             <div class="crime-meta"><span>Primär (${w.ammoType})</span><span>Acc ${w.acc}%</span></div>
-            <button class="btn btn-ghost btn-sm btn-buy-eq" data-slot="primary" data-id="${w.id}">${w.cost.toLocaleString("de-DE")} €</button>
+            ${renderGearBtn("primary", w.id, w.cost)}
           </div>
         `).join("")}
         ${Object.values(WEAPONS_THROWABLE).map((w) => `
           <div class="crime-item">
             <div class="crime-top"><strong>${w.name}</strong><span class="badge">DMG ${w.dmg}</span></div>
             <div class="crime-meta"><span>Effekt: ${w.effect}</span></div>
-            <button class="btn btn-ghost btn-sm btn-buy-eq" data-slot="throwable" data-id="${w.id}">${w.cost.toLocaleString("de-DE")} €</button>
+            ${renderGearBtn("throwable", w.id, w.cost)}
           </div>
         `).join("")}
         ${Object.values(WEAPONS_MELEE).map((w) => `
           <div class="crime-item">
             <div class="crime-top"><strong>${w.name}</strong><span class="badge">DMG ${w.dmg}</span></div>
             <div class="crime-meta"><span>Melee</span><span>Acc ${w.acc}%</span></div>
-            <button class="btn btn-ghost btn-sm btn-buy-eq" data-slot="melee" data-id="${w.id}">${w.cost.toLocaleString("de-DE")} €</button>
+            ${renderGearBtn("melee", w.id, w.cost)}
           </div>
         `).join("")}
         ${Object.values(ARMOR_BODY).map((a) => `
           <div class="crime-item">
             <div class="crime-top"><strong>${a.name}</strong><span class="badge">DEF ${a.def}</span></div>
-            <button class="btn btn-ghost btn-sm btn-buy-eq" data-slot="body" data-id="${a.id}">${a.cost.toLocaleString("de-DE")} €</button>
+            ${renderGearBtn("body", a.id, a.cost)}
           </div>
         `).join("")}
         ${Object.values(ARMOR_HELMET).map((a) => `
           <div class="crime-item">
             <div class="crime-top"><strong>${a.name}</strong><span class="badge">DEF ${a.def}</span></div>
-            <button class="btn btn-ghost btn-sm btn-buy-eq" data-slot="helmet" data-id="${a.id}">${a.cost.toLocaleString("de-DE")} €</button>
+            ${renderGearBtn("helmet", a.id, a.cost)}
           </div>
         `).join("")}
       </div>

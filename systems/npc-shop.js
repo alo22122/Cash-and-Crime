@@ -78,6 +78,7 @@ export function renderNpcShopAndInventoryView({
   onBuyShopTool,
   onEquipGear,
   onUnequipGear,
+  onSellGearMarket,
   onUseMed,
   onUseDrug
 }) {
@@ -287,9 +288,12 @@ export function renderNpcShopAndInventoryView({
                   <div class="crime-item" style="${isEq ? "border-color:rgba(34,197,94,0.55)" : ""}">
                     <div class="crime-top"><strong>${s.icon} ${def.name}</strong><span class="badge">${isEq ? "✓ Angelegt" : s.label}</span></div>
                     <div class="crime-meta"><span>${def.dmg ? `DMG ${def.dmg}` : `DEF +${def.def}`}</span></div>
-                    <button class="btn ${isEq ? "btn-ghost" : "btn-primary"} btn-sm btn-equip-owned" data-slot="${s.key}" data-id="${id}" ${isEq ? "disabled" : ""}>
-                      ${isEq ? "Aktiv" : "Ausrüsten"}
-                    </button>
+                    <div class="btn-row">
+                      <button class="btn ${isEq ? "btn-ghost" : "btn-primary"} btn-sm btn-equip-owned" data-slot="${s.key}" data-id="${id}" ${isEq ? "disabled" : ""}>
+                        ${isEq ? "Aktiv" : "Ausrüsten"}
+                      </button>
+                      ${!isEq ? `<button class="btn btn-gold btn-sm btn-sell-gear-market" data-slot="${s.key}" data-id="${id}">💰 Auf Markt (${Math.round((def.cost || 1000) * 1.1).toLocaleString("de-DE")} €)</button>` : ""}
+                    </div>
                   </div>
                 `);
               }
@@ -372,7 +376,7 @@ export function renderNpcShopAndInventoryView({
       renderNpcShopAndInventoryView({
         container, me, section,
         onBuyBooster, onUseBooster, onSellBoosterMarket, onBuyBasicGear,
-        onBuyShopMed, onBuyShopTool, onEquipGear, onUnequipGear, onUseMed, onUseDrug
+        onBuyShopMed, onBuyShopTool, onEquipGear, onUnequipGear, onSellGearMarket, onUseMed, onUseDrug
       });
     });
   });
@@ -385,6 +389,7 @@ export function renderNpcShopAndInventoryView({
   container.querySelectorAll(".btn-buy-shop-tool").forEach((b) => b.addEventListener("click", () => onBuyShopTool && onBuyShopTool(b.dataset.id)));
   container.querySelectorAll(".btn-equip-owned").forEach((b) => b.addEventListener("click", () => onEquipGear && onEquipGear(b.dataset.slot, b.dataset.id)));
   container.querySelectorAll(".btn-unequip-slot").forEach((b) => b.addEventListener("click", () => onUnequipGear && onUnequipGear(b.dataset.slot)));
+  container.querySelectorAll(".btn-sell-gear-market").forEach((b) => b.addEventListener("click", () => onSellGearMarket && onSellGearMarket(b.dataset.slot, b.dataset.id)));
   container.querySelectorAll(".btn-inv-use-med").forEach((b) => b.addEventListener("click", () => onUseMed && onUseMed(b.dataset.id)));
   container.querySelectorAll(".btn-inv-use-drug").forEach((b) => b.addEventListener("click", () => onUseDrug && onUseDrug(b.dataset.id)));
 }
