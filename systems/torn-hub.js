@@ -1,7 +1,7 @@
 // Zentraler Hub für alle 16 Torn-Imperium-Systeme
 import { updatePlayer, addEvent, resetDemoState, createMarketListing } from "../firebase-service.js";
 import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, AMMO_TYPES, WEAPON_MODS, WEAPON_RARITIES, MEDS, DRUGS, HAPPY_ITEMS, COUNTRIES } from "../data/catalog.js?v=24";
-import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp, getCrimeMinigameMode, isJailed, getJailRemainingSec } from "./crimes.js";
+import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp, getCrimeMinigameMode, isJailed, getJailRemainingSec } from "./crimes.js?v=27";
 import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=25";
 import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=25";
 import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js?v=24";
@@ -256,14 +256,13 @@ export function renderTornHub({ getState, showToast, force = false }) {
           </div>
           <div class="row-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
             <button class="btn primary" id="jail-bail-self-btn">💸 Kaution zahlen (${myBail.toLocaleString("de-DE")} €)</button>
-            <button class="btn" id="jail-breakout-self-btn">🔓 Ausbrechen (Skill-Check)</button>
-            <button class="btn" id="jail-tunnel-btn">⛏️ Tunnel graben (-4 En · +25% Tunnel)</button>
             <button class="btn" id="jail-respect-btn">🥊 Knast-Kampf (-5 En · +15 🚬)</button>
             <button class="btn" id="jail-yard-train-btn">🏋️ Hof-Training (-5 Energy, +2 Str/Def)</button>
             <button class="btn" id="jail-bribe-guard-btn">🕵️ Wärter bestechen (300 €, -50% Zeit)</button>
             <button class="btn" id="jail-smuggle-btn">📦 Knast-Schmuggel (-3 Energy)</button>
             ${cigs >= 30 ? `<button class="btn btn-gold" id="jail-cig-escape-btn">🚬 Mit 30 Zigaretten freikaufen</button>` : ""}
           </div>
+          <p class="muted" style="font-size:0.82rem;margin-bottom:12px">🔒 Selbst-Ausbruch ist deaktiviert — zahle Kaution, bestich den Wärter oder lass dich von einem Mitschüler <strong>busten</strong>!</p>
         ` : `
           <p class="muted" style="margin-bottom:14px">Du bist aktuell nicht im Knast. Du kannst hier inhaftierte Mitschüler freikaufen oder befreien.</p>
         `}
@@ -297,45 +296,6 @@ export function renderTornHub({ getState, showToast, force = false }) {
       await updatePlayer(me.uid, { ...spent, jailUntil: 0 });
       await addEvent(`💸 ${me.name} hat sich per Kaution freigekauft.`);
       showToast("Kaution bezahlt! Du bist frei!", "ok");
-      renderTornHub({ getState, showToast, force: true });
-    });
-
-    document.getElementById("jail-breakout-self-btn")?.addEventListener("click", () => {
-      openSkillChallenge({
-        title: "Ausbruch aus dem Knast",
-        difficulty: 2,
-        mode: "lockpick",
-        onSuccess: async () => {
-          playSound("win");
-          await updatePlayer(me.uid, { jailUntil: 0 });
-          await addEvent(`🔓 ${me.name} ist aus dem Knast ausgebrochen!`);
-          showToast("Ausbruch geglückt! Du bist frei!", "ok");
-          renderTornHub({ getState, showToast, force: true });
-        },
-        onFail: async () => {
-          playSound("fail");
-          const newUntil = Date.now() + (getJailRemainingSec(me) + 20) * 1000;
-          await updatePlayer(me.uid, { jailUntil: newUntil });
-          showToast("Erwischt! +20s extra Haftstrafe!", "err");
-          renderTornHub({ getState, showToast, force: true });
-        }
-      });
-    });
-
-    document.getElementById("jail-tunnel-btn")?.addEventListener("click", async () => {
-      const curEn = me.energy ?? 100;
-      if (curEn < 4) return showToast("4 Energy zum Graben benötigt!", "err");
-      const nextPct = Math.min(100, (me.tunnelProgress || 0) + 25 + Math.floor(Math.random() * 10));
-      if (nextPct >= 100) {
-        playSound("win");
-        await updatePlayer(me.uid, { energy: curEn - 4, tunnelProgress: 0, jailUntil: 0 });
-        await addEvent(`⛏️ ${me.name} ist durch einen gegrabenen Tunnel ausgebrochen!`);
-        showToast("⛏️ Tunnel fertig! Du bist ausgebrochen!", "ok");
-      } else {
-        playSound("click");
-        await updatePlayer(me.uid, { energy: curEn - 4, tunnelProgress: nextPct });
-        showToast(`⛏️ Tunnel bei ${nextPct}%! (-4 Energy)`, "ok");
-      }
       renderTornHub({ getState, showToast, force: true });
     });
 

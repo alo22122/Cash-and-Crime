@@ -85,7 +85,6 @@ export function renderCrimesView({ container, me, players, onExecuteCrime, onPay
         <p>Während der Haft kannst du keine Verbrechen begehen. Wähle einen Ausweg:</p>
         <div class="btn-row">
           <button class="btn btn-primary" id="btn-pay-bail">Kaution zahlen (${bailCost.toLocaleString("de-DE")} €)</button>
-          <button class="btn btn-danger" id="btn-breakout">Ausbruch versuchen (Risiko: +45s Haft)</button>
         </div>
       </div>
     `;
