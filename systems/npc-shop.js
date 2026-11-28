@@ -10,8 +10,8 @@ import {
   DRUGS,
   TOOLS,
   LOOT_ITEMS
-} from "../data/catalog.js";
-import { calcBattlePower } from "./combat.js";
+} from "../data/catalog.js?v=24";
+import { calcBattlePower } from "./combat.js?v=24";
 
 export const BOOSTERS = {
   energyDrink: { id: "energyDrink", name: "Energy-Drink", icon: "⚡", cost: 450, type: "energy", amount: 25, desc: "+25 Energy (2 Min. Cooldown)" },

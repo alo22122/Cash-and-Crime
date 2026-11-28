@@ -1,27 +1,26 @@
 // Zentraler Hub für alle 16 Torn-Imperium-Systeme
 import { updatePlayer, addEvent, resetDemoState, createMarketListing } from "../firebase-service.js";
-import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, AMMO_TYPES, WEAPON_MODS, WEAPON_RARITIES, MEDS, DRUGS, COUNTRIES } from "../data/catalog.js?v=22";
+import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, AMMO_TYPES, WEAPON_MODS, WEAPON_RARITIES, MEDS, DRUGS, HAPPY_ITEMS, COUNTRIES } from "../data/catalog.js?v=24";
 import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp, getCrimeMinigameMode, isJailed, getJailRemainingSec } from "./crimes.js";
-import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=22";
-import { renderCombatView, GYMS, DRUG_COOLDOWN_MS, calcBattlePower, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js";
-import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js";
+import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=24";
+import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=24";
+import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js?v=24";
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
-import { renderRacingView, CARS, TUNING_PARTS, calcCarPower } from "./racing.js";
-import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js";
-import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js";
-import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET } from "./casino.js";
+import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=24";
+import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js?v=24";
+import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET } from "./casino.js?v=24";
 import { renderSocialView } from "./social.js";
 import { renderAdminView } from "./admin.js";
 import { openSkillChallenge } from "./skill-challenge.js";
 import { renderTutorialBanner } from "./tutorial.js";
-import { renderCityMapView, conquerDistrictForGang, sabotageDistrict, forceTakeoverDistrict, fortifyDistrict, getTerritoryOwner, getGangOwnedDistricts, respawnMapLootSpot, MAP_DISTRICTS, resetAllTerritories } from "./city-map.js?v=22";
+import { renderCityMapView, conquerDistrictForGang, sabotageDistrict, forceTakeoverDistrict, fortifyDistrict, getTerritoryOwner, getGangOwnedDistricts, respawnMapLootSpot, MAP_DISTRICTS, resetAllTerritories } from "./city-map.js?v=24";
 import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
 import { renderExtrasView } from "./extras.js";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
-import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=22";
+import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=24";
 import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
-import { renderCraftingTableView } from "./crafting.js?v=22";
-import { renderPlantationView, PLANT_STRAINS, getPotProgress, getQualityLabel, getWaterCooldownSec, MAX_WATER_PER_POT, stopPlantationTimer } from "./plantation.js?v=22";
+import { renderCraftingTableView } from "./crafting.js?v=24";
+import { renderPlantationView, PLANT_STRAINS, getPotProgress, getQualityLabel, getWaterCooldownSec, MAX_WATER_PER_POT, stopPlantationTimer } from "./plantation.js?v=24";
 
 let activeSub = "map";
 let casinoMaxBet = DEFAULT_CASINO_MAX_BET;
@@ -155,6 +154,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
       inter: me.intermediates,
       loot: me.loot,
       stats: me.stats,
+      gym: me.gym,
       loadout: me.loadout,
       ownedGear: me.ownedGear,
       meds: me.meds,

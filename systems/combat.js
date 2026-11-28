@@ -10,7 +10,7 @@ import {
   MEDS,
   DRUGS,
   HAPPY_ITEMS
-} from "../data/catalog.js";
+} from "../data/catalog.js?v=24";
 
 export const GYMS = [
   { id: "backyard", name: "Hinterhof-Gym", cost: 0, mult: 1.0, trainCost: 50 },

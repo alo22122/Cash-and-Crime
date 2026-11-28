@@ -1,5 +1,5 @@
 // Drogen-Plantage: Echtzeit-Wachstum mit Live-Timer, 5 Sorten, Töpfe nach Hausgröße, Gießen (Cooldown), Düngen & Qualität
-import { HOUSING_TIERS } from "./factions.js";
+import { HOUSING_TIERS } from "./factions.js?v=24";
 
 export const PLANT_STRAINS = {
   weed: {
