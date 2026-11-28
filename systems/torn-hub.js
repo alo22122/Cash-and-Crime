@@ -17,7 +17,7 @@ import { renderCityMapView, conquerDistrictForGang, sabotageDistrict, forceTakeo
 import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
 import { renderExtrasView } from "./extras.js";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
-import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=25";
+import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=26";
 import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
 import { renderCraftingTableView } from "./crafting.js?v=25";
 import { renderPlantationView, PLANT_STRAINS, getPotProgress, getQualityLabel, getWaterCooldownSec, MAX_WATER_PER_POT, stopPlantationTimer } from "./plantation.js?v=24";

@@ -9,9 +9,12 @@ import {
   MEDS,
   DRUGS,
   TOOLS,
-  LOOT_ITEMS
+  LOOT_ITEMS,
+  RESOURCES,
+  INTERMEDIATES,
+  HAPPY_ITEMS
 } from "../data/catalog.js?v=24";
-import { calcBattlePower } from "./combat.js?v=24";
+import { calcBattlePower } from "./combat.js?v=25";
 
 export const BOOSTERS = {
   energyDrink: { id: "energyDrink", name: "Energy-Drink", icon: "⚡", cost: 450, type: "energy", amount: 25, desc: "+25 Energy (2 Min. Cooldown)" },
@@ -36,6 +39,9 @@ const HOURLY_LIMIT = 3;
 const BOOSTER_COOLDOWN_MS = 120000; // 2 Minuten
 
 let shopCategory = "all";
+let invCategory = "all";
+let invSort = "cat";
+let invSearch = "";
 
 export function getHourlyShopCount(me, itemId) {
   const curHour = Math.floor(Date.now() / (1000 * 60 * 60));
@@ -234,15 +240,209 @@ export function renderNpcShopAndInventoryView({
 
   if (section === "all" || section === "inventory") {
     const activeMods = Object.entries(me.weaponMods || {}).filter(([, v]) => v).map(([k]) => WEAPON_MODS[k]?.name || k);
-    const ownedTools = Object.entries(me.inventory || {}).filter(([, v]) => v > 0);
-    const ownedLoot = Object.entries(me.loot || {}).filter(([, v]) => v > 0);
-    const ownedMeds = Object.entries(me.meds || {}).filter(([, v]) => v > 0);
-    const ownedDrugs = Object.entries(me.drugs || {}).filter(([, v]) => v > 0);
+    const items = [];
+
+    // 1. Waffen & Rüstung (aus ownedGear + loadout)
+    for (const s of SLOT_META) {
+      const cat = (s.key === "body" || s.key === "helmet") ? "armor" : "weapons";
+      for (const id of ownedGear[s.key]) {
+        const def = getGearDef(s.key, id);
+        if (!def) continue;
+        const isEq = eq[s.key] === id;
+        items.push({
+          uid: `gear:${s.key}:${id}`,
+          cat,
+          catLabel: s.label,
+          icon: s.icon,
+          name: def.name,
+          qty: 1,
+          unitVal: def.cost || 0,
+          meta: def.dmg ? `DMG ${def.dmg}${def.acc ? ` · ACC ${def.acc}%` : ""}` : `DEF +${def.def}`,
+          equipped: isEq,
+          kind: "gear",
+          slot: s.key,
+          id
+        });
+      }
+    }
+
+    // 2. Medizin
+    for (const [id, qty] of Object.entries(me.meds || {})) {
+      if (qty < 1) continue;
+      const m = MEDS[id];
+      if (!m) continue;
+      items.push({
+        uid: `med:${id}`,
+        cat: "meds",
+        catLabel: "Medizin",
+        icon: "💊",
+        name: m.name,
+        qty,
+        unitVal: m.cost || 0,
+        meta: `+${m.heal} HP${m.reduceSec ? ` · -${m.reduceSec}s Klinik` : ""}${m.addictionReduce ? ` · -${m.addictionReduce}% Sucht` : ""}`,
+        kind: "med",
+        id
+      });
+    }
+
+    // 3. Drogen
+    for (const [id, qty] of Object.entries(me.drugs || {})) {
+      if (qty < 1) continue;
+      const d = DRUGS[id];
+      if (!d) continue;
+      items.push({
+        uid: `drug:${id}`,
+        cat: "drugs",
+        catLabel: "Droge",
+        icon: "🌿",
+        name: d.name,
+        qty,
+        unitVal: d.cost || 0,
+        meta: `Gym ${d.gymBoost}× · +${d.happyGain} Happy · OD ${Math.round((d.odChance || 0) * 100)}%`,
+        kind: "drug",
+        id
+      });
+    }
+
+    // 4. Booster & Happy-Items
+    for (const [id, qty] of Object.entries(me.boosters || {})) {
+      if (qty < 1) continue;
+      const b = BOOSTERS[id];
+      if (!b) continue;
+      items.push({
+        uid: `booster:${id}`,
+        cat: "boosters",
+        catLabel: "Booster",
+        icon: b.icon,
+        name: b.name,
+        qty,
+        unitVal: b.cost || 0,
+        meta: b.desc,
+        kind: "booster",
+        id
+      });
+    }
+    for (const [id, qty] of Object.entries(me.happyItems || {})) {
+      if (qty < 1) continue;
+      const h = HAPPY_ITEMS[id];
+      if (!h) continue;
+      items.push({
+        uid: `happy:${id}`,
+        cat: "boosters",
+        catLabel: "Happy-Item",
+        icon: "🎁",
+        name: h.name,
+        qty,
+        unitVal: h.cost || 0,
+        meta: h.desc || `+${h.happy} Happy`,
+        kind: "happy",
+        id
+      });
+    }
+
+    // 5. Werkzeuge & Diebesgut
+    for (const [id, qty] of Object.entries(me.inventory || {})) {
+      if (qty < 1) continue;
+      const t = TOOLS[id];
+      items.push({
+        uid: `tool:${id}`,
+        cat: "tools",
+        catLabel: "Werkzeug",
+        icon: "🛠️",
+        name: t?.name || id,
+        qty,
+        unitVal: t?.cost || 0,
+        meta: t?.desc || "Crime-Werkzeug",
+        kind: "tool",
+        id
+      });
+    }
+    for (const [id, qty] of Object.entries(me.loot || {})) {
+      if (qty < 1) continue;
+      const l = LOOT_ITEMS[id];
+      items.push({
+        uid: `loot:${id}`,
+        cat: "tools",
+        catLabel: "Diebesgut",
+        icon: "💎",
+        name: l?.name || id,
+        qty,
+        unitVal: l?.value || 0,
+        meta: `Hehler-Wert: ${(l?.value || 0).toLocaleString("de-DE")} €`,
+        kind: "loot",
+        id
+      });
+    }
+
+    // 6. Rohstoffe & Zwischenprodukte
+    for (const [id, qty] of Object.entries(me.resources || {})) {
+      if (qty < 1) continue;
+      const r = RESOURCES[id];
+      items.push({
+        uid: `res:${id}`,
+        cat: "resources",
+        catLabel: "Rohstoff",
+        icon: "🧱",
+        name: r?.name || id,
+        qty,
+        unitVal: r?.basePrice || 0,
+        meta: `Quelle: ${r?.source || "Sammeln"}`,
+        kind: "resource",
+        id
+      });
+    }
+    for (const [id, qty] of Object.entries(me.intermediates || {})) {
+      if (qty < 1) continue;
+      const inter = INTERMEDIATES[id];
+      items.push({
+        uid: `inter:${id}`,
+        cat: "resources",
+        catLabel: "Zwischenprodukt",
+        icon: "⚙️",
+        name: inter?.name || id,
+        qty,
+        unitVal: inter?.basePrice || 0,
+        meta: inter?.desc || "Crafting-Komponente",
+        kind: "intermediate",
+        id
+      });
+    }
+
+    const totalInvValue = items.reduce((sum, it) => sum + (it.unitVal * it.qty), 0);
+    const totalItemQty = items.reduce((sum, it) => sum + it.qty, 0);
+
+    const catCounts = {
+      all: items.length,
+      weapons: items.filter((i) => i.cat === "weapons").length,
+      armor: items.filter((i) => i.cat === "armor").length,
+      meds: items.filter((i) => i.cat === "meds").length,
+      drugs: items.filter((i) => i.cat === "drugs").length,
+      boosters: items.filter((i) => i.cat === "boosters").length,
+      tools: items.filter((i) => i.cat === "tools").length,
+      resources: items.filter((i) => i.cat === "resources").length
+    };
+
+    const q = invSearch.trim().toLowerCase();
+    let visibleItems = items.filter((it) => {
+      if (invCategory !== "all" && it.cat !== invCategory) return false;
+      if (q && !it.name.toLowerCase().includes(q) && !it.catLabel.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    const catOrder = { weapons: 1, armor: 2, meds: 3, drugs: 4, boosters: 5, tools: 6, resources: 7 };
+    visibleItems.sort((a, b) => {
+      if (invSort === "name_asc") return a.name.localeCompare(b.name, "de");
+      if (invSort === "name_desc") return b.name.localeCompare(a.name, "de");
+      if (invSort === "val_desc") return (b.unitVal * b.qty) - (a.unitVal * a.qty);
+      if (invSort === "val_asc") return (a.unitVal * a.qty) - (b.unitVal * b.qty);
+      if (invSort === "qty_desc") return b.qty - a.qty;
+      return (catOrder[a.cat] || 99) - (catOrder[b.cat] || 99) || a.name.localeCompare(b.name, "de");
+    });
 
     html += `
       <div class="torn-section-header">
-        <h2>🎒 Dein Inventar &amp; Ausrüstungs-Slots</h2>
-        <p>Hier siehst du auf einen Blick, <strong>was du gerade angelegt hast</strong>, und kannst jederzeit Waffen, Rüstung, Booster, Medizin und Werkzeuge verwalten.</p>
+        <h2>🎒 Dein Inventar &amp; Ausrüstung</h2>
+        <p>Verwalte dein Haupt-Inventar, filtere nach Kategorien (Waffen, Rüstung, Drogen, Medizin, Booster, Rohstoffe) und rüste Items direkt aus.</p>
       </div>
 
       <div class="card">
@@ -266,7 +466,7 @@ export function renderNpcShopAndInventoryView({
                 ${item ? `
                   <button type="button" class="btn btn-ghost btn-sm btn-unequip-slot" data-slot="${s.key}" style="margin-top:6px">Ablegen</button>
                 ` : `
-                  <div class="muted" style="font-size:0.75rem;margin-top:6px">Im Shop/Arsenal anlegen</div>
+                  <div class="muted" style="font-size:0.75rem;margin-top:6px">Unten im Inventar anlegen</div>
                 `}
               </div>
             `;
@@ -275,94 +475,97 @@ export function renderNpcShopAndInventoryView({
       </div>
 
       <div class="card">
-        <h4>🛡️ Dein Ausrüstungs-Schrank (Besessene Waffen &amp; Rüstung)</h4>
-        <div class="crime-grid" style="margin-top:8px">
-          ${(() => {
-            const cards = [];
-            for (const s of SLOT_META) {
-              for (const id of ownedGear[s.key]) {
-                const def = getGearDef(s.key, id);
-                if (!def) continue;
-                const isEq = eq[s.key] === id;
-                cards.push(`
-                  <div class="crime-item" style="${isEq ? "border-color:rgba(34,197,94,0.55)" : ""}">
-                    <div class="crime-top"><strong>${s.icon} ${def.name}</strong><span class="badge">${isEq ? "✓ Angelegt" : s.label}</span></div>
-                    <div class="crime-meta"><span>${def.dmg ? `DMG ${def.dmg}` : `DEF +${def.def}`}</span></div>
-                    <div class="btn-row">
-                      <button class="btn ${isEq ? "btn-ghost" : "btn-primary"} btn-sm btn-equip-owned" data-slot="${s.key}" data-id="${id}" ${isEq ? "disabled" : ""}>
-                        ${isEq ? "Aktiv" : "Ausrüsten"}
-                      </button>
-                      ${!isEq ? `<button class="btn btn-gold btn-sm btn-sell-gear-market" data-slot="${s.key}" data-id="${id}">💰 Auf Markt (${Math.round((def.cost || 1000) * 1.1).toLocaleString("de-DE")} €)</button>` : ""}
-                    </div>
-                  </div>
-                `);
-              }
-            }
-            return cards.length ? cards.join("") : `<p class="muted">Noch keine Ausrüstung im Schrank. Kaufe welche im <strong>NPC-Shop</strong> oder crafte sie an der <strong>Werkbank</strong>!</p>`;
-          })()}
+        <div class="inv-summary-bar">
+          <div>
+            <h4 style="margin:0">📦 Haupt-Inventar</h4>
+            <span class="muted" style="font-size:0.8rem">${items.length} Item-Typen · ${totalItemQty.toLocaleString("de-DE")} Stück gesamt</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            ${cdSec > 0 ? `<span class="badge">⏳ Booster-Cooldown: ${cdSec}s</span>` : ""}
+            <span class="badge">💰 Gesamtwert: ${totalInvValue.toLocaleString("de-DE")} €</span>
+          </div>
         </div>
-      </div>
 
-      <div class="card">
-        <div class="card-head">
-          <h4>⚡ Booster im Rucksack ${cdSec > 0 ? `<span class="badge">⏳ Cooldown: ${cdSec}s</span>` : ""}</h4>
+        <div class="subtabs-bar" style="margin-bottom:8px">
+          ${[
+            ["all", "📦 Alle"],
+            ["weapons", "🔫 Waffen"],
+            ["armor", "🛡️ Rüstung"],
+            ["meds", "💊 Medizin"],
+            ["drugs", "🌿 Drogen"],
+            ["boosters", "⚡ Booster"],
+            ["tools", "🛠️ Werkzeuge & Beute"],
+            ["resources", "🧱 Rohstoffe & Teile"]
+          ].map(([k, lbl]) => `
+            <button type="button" class="subtab-btn inv-cat-btn ${invCategory === k ? "active" : ""}" data-cat="${k}">
+              ${lbl} <span style="opacity:0.75">(${catCounts[k] || 0})</span>
+            </button>
+          `).join("")}
         </div>
-        <div class="crime-grid" style="margin-top:8px">
-          ${Object.values(BOOSTERS).map((b) => {
-            const owned = me.boosters?.[b.id] || 0;
+
+        <div class="inv-toolbar">
+          <input id="inv-search-input" class="inv-search" type="search" placeholder="🔍 Item suchen (z. B. AK-47, Xanax, Eisen)..." value="${invSearch.replace(/"/g, "&quot;")}" />
+          <select id="inv-sort-select" class="inv-sort">
+            <option value="cat" ${invSort === "cat" ? "selected" : ""}>Sortieren: Kategorie</option>
+            <option value="name_asc" ${invSort === "name_asc" ? "selected" : ""}>Name (A → Z)</option>
+            <option value="name_desc" ${invSort === "name_desc" ? "selected" : ""}>Name (Z → A)</option>
+            <option value="val_desc" ${invSort === "val_desc" ? "selected" : ""}>Wert (Hoch → Niedrig)</option>
+            <option value="val_asc" ${invSort === "val_asc" ? "selected" : ""}>Wert (Niedrig → Hoch)</option>
+            <option value="qty_desc" ${invSort === "qty_desc" ? "selected" : ""}>Menge (Hoch → Niedrig)</option>
+          </select>
+        </div>
+
+        <div class="inv-list">
+          ${visibleItems.length ? visibleItems.map((it) => {
+            const totalVal = it.unitVal * it.qty;
+            let actionsHtml = "";
+            if (it.kind === "gear") {
+              if (it.equipped) {
+                actionsHtml = `<button class="btn btn-ghost btn-sm btn-unequip-slot" data-slot="${it.slot}">✓ Angelegt · Ablegen</button>`;
+              } else {
+                const sellPrice = Math.max(100, Math.round((it.unitVal || 1000) * 1.1));
+                actionsHtml = `
+                  <button class="btn btn-primary btn-sm btn-equip-owned" data-slot="${it.slot}" data-id="${it.id}">Ausrüsten</button>
+                  <button class="btn btn-gold btn-sm btn-sell-gear-market" data-slot="${it.slot}" data-id="${it.id}">💰 Markt (${sellPrice.toLocaleString("de-DE")} €)</button>
+                `;
+              }
+            } else if (it.kind === "med") {
+              actionsHtml = `<button class="btn btn-primary btn-sm btn-inv-use-med" data-id="${it.id}">Benutzen</button>`;
+            } else if (it.kind === "drug") {
+              actionsHtml = `<button class="btn btn-gold btn-sm btn-inv-use-drug" data-id="${it.id}">Nehmen</button>`;
+            } else if (it.kind === "booster") {
+              actionsHtml = `
+                <button class="btn btn-gold btn-sm btn-use-booster" data-id="${it.id}" ${cdSec > 0 ? "disabled" : ""}>${cdSec > 0 ? `⏳ ${cdSec}s` : "Benutzen"}</button>
+                <button class="btn btn-ghost btn-sm btn-sell-booster" data-id="${it.id}">💰 Markt (${Math.round(it.unitVal * 1.4).toLocaleString("de-DE")} €)</button>
+              `;
+            }
+
             return `
-              <div class="crime-item ${owned < 1 ? "disabled" : ""}">
-                <div class="crime-top"><strong>${b.icon} ${b.name}</strong><span class="badge">${owned}×</span></div>
-                <div class="crime-meta"><span>${b.desc}</span></div>
-                <div class="btn-row">
-                  <button class="btn btn-gold btn-sm btn-use-booster" data-id="${b.id}" ${owned < 1 || cdSec > 0 ? "disabled" : ""}>
-                    ${cdSec > 0 ? `⏳ ${cdSec}s` : "Benutzen"}
-                  </button>
-                  <button class="btn btn-ghost btn-sm btn-sell-booster" data-id="${b.id}" ${owned < 1 ? "disabled" : ""}>
-                    Markt (${Math.round(b.cost * 1.4)} €)
-                  </button>
+              <div class="inv-row ${it.equipped ? "is-equipped" : ""}">
+                <div class="inv-row-main">
+                  <div class="inv-row-title">
+                    <span>${it.icon}</span>
+                    <strong>${it.name}</strong>
+                    <span class="badge">${it.catLabel}</span>
+                    ${it.qty > 1 ? `<span class="badge" style="color:#f5c451">${it.qty.toLocaleString("de-DE")}×</span>` : ""}
+                    ${it.equipped ? `<span class="badge" style="color:#4ade80">✓ Ausgerüstet</span>` : ""}
+                  </div>
+                  <div class="inv-row-meta">
+                    <span>${it.meta}</span>
+                  </div>
+                </div>
+                <div class="inv-row-right">
+                  <div class="inv-row-val mono">
+                    ${totalVal > 0 ? `${totalVal.toLocaleString("de-DE")} €` : "—"}
+                    ${it.qty > 1 && it.unitVal > 0 ? `<div class="muted" style="font-size:0.7rem">${it.unitVal.toLocaleString("de-DE")} €/Stk</div>` : ""}
+                  </div>
+                  <div class="inv-row-actions">
+                    ${actionsHtml}
+                  </div>
                 </div>
               </div>
             `;
-          }).join("")}
-        </div>
-      </div>
-
-      <div class="card">
-        <h4>💊 Medizin &amp; 🌿 Drogen</h4>
-        <div class="crime-grid" style="margin-top:8px">
-          ${ownedMeds.map(([id, qty]) => {
-            const m = MEDS[id];
-            if (!m) return "";
-            return `
-              <div class="crime-item">
-                <div class="crime-top"><strong>💊 ${m.name}</strong><span class="badge">${qty}×</span></div>
-                <div class="crime-meta"><span>+${m.heal} HP</span></div>
-                <button class="btn btn-primary btn-sm btn-inv-use-med" data-id="${id}">Benutzen</button>
-              </div>
-            `;
-          }).join("")}
-          ${ownedDrugs.map(([id, qty]) => {
-            const d = DRUGS[id];
-            if (!d) return "";
-            return `
-              <div class="crime-item">
-                <div class="crime-top"><strong>🌿 ${d.name}</strong><span class="badge">${qty}×</span></div>
-                <div class="crime-meta"><span>Gym-Boost ${d.gymBoost}×</span></div>
-                <button class="btn btn-gold btn-sm btn-inv-use-drug" data-id="${id}">Nehmen</button>
-              </div>
-            `;
-          }).join("")}
-          ${!ownedMeds.length && !ownedDrugs.length ? `<p class="muted">Keine Medizin oder Drogen im Inventar.</p>` : ""}
-        </div>
-      </div>
-
-      <div class="card">
-        <h4>🛠️ Werkzeuge &amp; 💎 Diebesgut</h4>
-        <div class="resource-chips" style="margin-top:6px">
-          ${ownedTools.map(([k, v]) => `<span class="chip">🛠️ ${TOOLS[k]?.name || k}: <strong>${v}×</strong></span>`).join("")}
-          ${ownedLoot.map(([k, v]) => `<span class="chip">💎 ${LOOT_ITEMS[k]?.name || k}: <strong>${v}×</strong></span>`).join("")}
-          ${!ownedTools.length && !ownedLoot.length ? `<span class="muted">Keine Werkzeuge oder Diebesgut vorhanden.</span>` : ""}
+          }).join("") : `<p class="muted" style="padding:12px 0">Keine Items in dieser Kategorie${q ? ` für „${invSearch}“` : ""} gefunden.</p>`}
         </div>
       </div>
     `;
@@ -370,16 +573,47 @@ export function renderNpcShopAndInventoryView({
 
   container.innerHTML = html;
 
+  const rerender = () => renderNpcShopAndInventoryView({
+    container, me, section,
+    onBuyBooster, onUseBooster, onSellBoosterMarket, onBuyBasicGear,
+    onBuyShopMed, onBuyShopTool, onEquipGear, onUnequipGear, onSellGearMarket, onUseMed, onUseDrug
+  });
+
   container.querySelectorAll(".shop-cat-btn").forEach((b) => {
     b.addEventListener("click", () => {
       shopCategory = b.dataset.cat;
-      renderNpcShopAndInventoryView({
-        container, me, section,
-        onBuyBooster, onUseBooster, onSellBoosterMarket, onBuyBasicGear,
-        onBuyShopMed, onBuyShopTool, onEquipGear, onUnequipGear, onSellGearMarket, onUseMed, onUseDrug
-      });
+      rerender();
     });
   });
+
+  container.querySelectorAll(".inv-cat-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      invCategory = b.dataset.cat;
+      rerender();
+    });
+  });
+
+  const sortSel = container.querySelector("#inv-sort-select");
+  if (sortSel) {
+    sortSel.addEventListener("change", () => {
+      invSort = sortSel.value;
+      rerender();
+    });
+  }
+
+  const searchInp = container.querySelector("#inv-search-input");
+  if (searchInp) {
+    searchInp.addEventListener("input", () => {
+      const pos = searchInp.selectionStart ?? searchInp.value.length;
+      invSearch = searchInp.value;
+      rerender();
+      const nextInp = container.querySelector("#inv-search-input");
+      if (nextInp) {
+        nextInp.focus();
+        nextInp.setSelectionRange(pos, pos);
+      }
+    });
+  }
 
   container.querySelectorAll(".btn-buy-booster").forEach((b) => b.addEventListener("click", () => onBuyBooster(b.dataset.id)));
   container.querySelectorAll(".btn-use-booster").forEach((b) => b.addEventListener("click", () => onUseBooster(b.dataset.id)));

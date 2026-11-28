@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=23" />
+  <link rel="stylesheet" href="./styles.css?v=26" />
 </head>
 <body>
   <!-- LOBBY / JOIN OVERLAY -->
@@ -140,6 +140,16 @@
         <button class="torn-nav-btn active" data-sub="map">🗺️ Stadt-Karte</button>
 
         <details class="nav-dropdown" open>
+          <summary>👤 Du</summary>
+          <div class="nav-dropdown-items">
+            <button class="torn-nav-btn" data-sub="inventory">🎒 Inventar</button>
+            <button class="torn-nav-btn" data-sub="skills">⭐ RPG-Skills</button>
+            <button class="torn-nav-btn" data-sub="merits">🏅 Merits</button>
+            <button class="torn-nav-btn" data-sub="missions">🎯 Missionen</button>
+          </div>
+        </details>
+
+        <details class="nav-dropdown" open>
           <summary>🔫 Unterwelt</summary>
           <div class="nav-dropdown-items">
             <button class="torn-nav-btn" data-sub="crimes">Verbrechen</button>
@@ -166,7 +176,6 @@
             <button class="torn-nav-btn" data-sub="resources">Rohstoffe</button>
             <button class="torn-nav-btn" data-sub="crafting">Crafting-Werkbank</button>
             <button class="torn-nav-btn" data-sub="shop">NPC-Shop</button>
-            <button class="torn-nav-btn" data-sub="inventory">Inventar</button>
             <button class="torn-nav-btn" data-sub="bank">Bank</button>
             <button class="torn-nav-btn" data-sub="blackmarket">Schwarzmarkt</button>
             <button class="torn-nav-btn" data-sub="stocks_view">Aktienmarkt</button>
@@ -190,9 +199,6 @@
             <button class="torn-nav-btn" data-sub="travel">Flughafen</button>
             <button class="torn-nav-btn" data-sub="jobs">Berufe</button>
             <button class="torn-nav-btn" data-sub="courses">Kurse</button>
-            <button class="torn-nav-btn" data-sub="skills">RPG-Skills</button>
-            <button class="torn-nav-btn" data-sub="missions">Missionen</button>
-            <button class="torn-nav-btn" data-sub="merits">Merits</button>
           </div>
         </details>
 
@@ -422,6 +428,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=25"></script>
+  <script type="module" src="./app.js?v=26"></script>
 </body>
 </html>
