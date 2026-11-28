@@ -341,11 +341,23 @@ export function renderCombatView({
 
   // 4. Kopfgeld-Board + NPC-Unterwelt-Bosse + PvP-Ziele
   const others = Object.values(players || {}).filter((p) => p.uid !== me.uid);
-  const activeBounties = Object.values(players || {}).filter((p) => (p.bounty || 0) > 0);
+  const activeBounties = Object.values(players || {}).filter((p) => (p.bounty || 0) > 0 && p.uid !== me.uid);
   if (activeBounties.length > 0) {
-    html += `<div class="card"><h4>🎯 Kopfgeld-Jäger-Board</h4><div class="list-grid">`;
+    html += `<div class="card"><h4>🎯 Kopfgeld-Jäger-Board (${activeBounties.length} aktiv)</h4><div class="list-grid">`;
     for (const b of activeBounties) {
-      html += `<div class="list-item"><span>🎯 <strong>${b.name}</strong></span><span class="badge">${b.bounty.toLocaleString("de-DE")} € Belohnung</span></div>`;
+      const bHosp = isHospitalized(b);
+      html += `
+        <div class="list-item">
+          <div>
+            🎯 <strong>${b.name}</strong> (Lvl ${b.level || 1} · Kraft ${calcBattlePower(b)})
+            ${bHosp ? `<span class="badge">🏥 ${getHospitalRemainingSec(b)}s</span>` : ""}
+          </div>
+          <div class="btn-row">
+            <span class="badge" style="color:#f5c451">${b.bounty.toLocaleString("de-DE")} € Kopfgeld</span>
+            <button class="btn btn-danger btn-sm btn-attack" data-uid="${b.uid}" ${hosp || bHosp || activeFight ? "disabled" : ""}>⚔️ Jagen (-10 En)</button>
+          </div>
+        </div>
+      `;
     }
     html += `</div></div>`;
   }
@@ -372,14 +384,16 @@ export function renderCombatView({
       <div class="list-item">
         <div>
           <strong>${target.name}</strong> (Lvl ${target.level || 1} · Kraft ${calcBattlePower(target)})
+          ${target.gangName ? `<span class="badge" style="color:${target.gangColor || "#f5c451"}">🏴‍☠️ ${target.gangName}</span>` : ""}
           ${targetHosp ? `<span class="badge">🏥 Krankenhaus (${getHospitalRemainingSec(target)}s)</span>` : ""}
-          ${target.bounty ? `<span class="badge">🎯 ${target.bounty.toLocaleString("de-DE")} €</span>` : ""}
+          ${target.bounty ? `<span class="badge" style="color:#f5c451">🎯 ${target.bounty.toLocaleString("de-DE")} €</span>` : ""}
         </div>
         <div class="btn-row">
           <button class="btn btn-danger btn-sm btn-attack" data-uid="${target.uid}" ${hosp || targetHosp || activeFight ? "disabled" : ""}>Kampf starten</button>
           ${targetHosp && canRevive ? `<button class="btn btn-primary btn-sm btn-revive" data-uid="${target.uid}">🚑 Revive (-25 Energy)</button>` : ""}
           <button class="btn btn-ghost btn-sm btn-spy" data-uid="${target.uid}">Spionieren (500 €)</button>
-          <button class="btn btn-ghost btn-sm btn-bounty" data-uid="${target.uid}">+10.000 € Kopfgeld</button>
+          <button class="btn btn-ghost btn-sm btn-bounty" data-uid="${target.uid}" data-amt="5000">+5k € Kopfgeld</button>
+          <button class="btn btn-ghost btn-sm btn-bounty" data-uid="${target.uid}" data-amt="25000">+25k € Kopfgeld</button>
         </div>
       </div>
     `;
@@ -407,5 +421,5 @@ export function renderCombatView({
   container.querySelectorAll(".btn-finish-fight").forEach((b) => b.addEventListener("click", () => onFinishFight(b.dataset.outcome)));
   container.querySelectorAll(".btn-revive").forEach((b) => b.addEventListener("click", () => onRevivePlayer(b.dataset.uid)));
   container.querySelectorAll(".btn-spy").forEach((b) => b.addEventListener("click", () => onSpy(b.dataset.uid)));
-  container.querySelectorAll(".btn-bounty").forEach((b) => b.addEventListener("click", () => onPlaceBounty(b.dataset.uid)));
+  container.querySelectorAll(".btn-bounty").forEach((b) => b.addEventListener("click", () => onPlaceBounty(b.dataset.uid, Number(b.dataset.amt || 10000))));
 }

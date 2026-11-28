@@ -142,6 +142,7 @@
         <details class="nav-dropdown" open>
           <summary>👤 Du</summary>
           <div class="nav-dropdown-items">
+            <button class="torn-nav-btn" data-sub="profile">👤 Übersicht &amp; Medaillen</button>
             <button class="torn-nav-btn" data-sub="inventory">🎒 Inventar</button>
             <button class="torn-nav-btn" data-sub="skills">⭐ RPG-Skills</button>
             <button class="torn-nav-btn" data-sub="merits">🏅 Merits</button>
@@ -336,7 +337,7 @@
 
           <div class="panel-box mt-lg">
             <div class="market-head">
-              <h3>Spieler-Marktplatz (Direkthandel)</h3>
+              <h3>Spieler-Marktplatz (Zentraler Handel)</h3>
               <form id="sell-item-form" class="inline-form">
                 <select id="sell-item-key">
                   <option value="hackKit">Hacking-Kit</option>
@@ -348,7 +349,26 @@
                 <button type="submit" class="btn btn-primary btn-sm">1× anbieten</button>
               </form>
             </div>
+            <div class="inv-toolbar" style="margin-top:10px">
+              <input id="market-search" class="inv-search" type="search" placeholder="🔍 Marktplatz durchsuchen (z. B. AK-47, Kevlar, Energy)..." />
+              <select id="market-cat" class="inv-sort">
+                <option value="all">Kategorie: Alle</option>
+                <option value="weapons">🔫 Waffen</option>
+                <option value="armor">🛡️ Rüstung</option>
+                <option value="consumables">💊 Booster, Meds &amp; Drogen</option>
+                <option value="tools">🛠️ Werkzeuge &amp; Rohstoffe</option>
+              </select>
+              <select id="market-sort" class="inv-sort">
+                <option value="newest">Sortieren: Neueste</option>
+                <option value="price_asc">Preis (Niedrig → Hoch)</option>
+                <option value="price_desc">Preis (Hoch → Niedrig)</option>
+              </select>
+            </div>
             <div id="market-list" class="market-list"></div>
+            <div style="margin-top:14px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08)">
+              <h4 style="margin-bottom:6px">📈 Preis-Historie (Letzte Verkäufe)</h4>
+              <div id="market-history-list" class="resource-chips"></div>
+            </div>
           </div>
         </section>
 
@@ -428,6 +448,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=27"></script>
+  <script type="module" src="./app.js?v=28"></script>
 </body>
 </html>

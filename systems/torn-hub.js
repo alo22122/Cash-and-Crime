@@ -3,10 +3,10 @@ import { updatePlayer, addEvent, resetDemoState, createMarketListing } from "../
 import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, AMMO_TYPES, WEAPON_MODS, WEAPON_RARITIES, MEDS, DRUGS, HAPPY_ITEMS, COUNTRIES } from "../data/catalog.js?v=24";
 import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp, getCrimeMinigameMode, isJailed, getJailRemainingSec } from "./crimes.js?v=27";
 import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=25";
-import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=25";
+import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=28";
 import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js?v=24";
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
-import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=24";
+import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=28";
 import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js?v=24";
 import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET } from "./casino.js?v=24";
 import { renderSocialView } from "./social.js";
@@ -21,6 +21,19 @@ import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TO
 import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
 import { renderCraftingTableView } from "./crafting.js?v=25";
 import { renderPlantationView, PLANT_STRAINS, getPotProgress, getQualityLabel, getWaterCooldownSec, MAX_WATER_PER_POT, stopPlantationTimer } from "./plantation.js?v=24";
+import { renderProfileView } from "./profile.js?v=28";
+
+const CITY_EVENTS = [
+  { id: "gym_hour", icon: "🏋️", title: "Gym-Happy-Hour", desc: "+35% Trainings-Gains im Gym!" },
+  { id: "drug_boom", icon: "🌿", title: "Drogen-Boom", desc: "Hohe Nachfrage in den Bezirken!" },
+  { id: "razzia", icon: "🚔", title: "Polizei-Razzia", desc: "Erhöhte Wachsamkeit — passe auf dein Heat auf!" },
+  { id: "craft_fever", icon: "🏭", title: "Wirtschafts-Boom", desc: "Beste Zeit für Marktplatz & Werkbank!" }
+];
+
+export function getActiveCityEvent() {
+  const slot = Math.floor(Date.now() / (10 * 60 * 1000)) % CITY_EVENTS.length;
+  return CITY_EVENTS[slot];
+}
 
 let activeSub = "map";
 let casinoMaxBet = DEFAULT_CASINO_MAX_BET;
@@ -351,10 +364,17 @@ export function renderTornHub({ getState, showToast, force = false }) {
           mode: "lockpick",
           onSuccess: async () => {
             playSound("win");
-            await updatePlayer(me.uid, { energy: curEn - 5 });
+            const newXp = (me.xp || 0) + 80;
+            await updatePlayer(me.uid, {
+              energy: curEn - 5,
+              cash: (me.cash || 0) + 1500,
+              xp: newXp,
+              level: Math.max(me.level || 1, calcLevelFromXp(newXp)),
+              bustsCount: (me.bustsCount || 0) + 1
+            });
             await updatePlayer(target.uid, { jailUntil: 0 });
-            await addEvent(`🔓 ${me.name} hat ${target.name} aus dem Knast befreit!`);
-            showToast(`${target.name} befreit!`, "ok");
+            await addEvent(`🔓 ${me.name} hat ${target.name} aus dem Knast befreit! (+1.500 € & +80 XP)`);
+            showToast(`${target.name} befreit! +1.500 € & +80 XP!`, "ok");
             renderTornHub({ getState, showToast, force: true });
           },
           onFail: async () => {
@@ -1358,15 +1378,16 @@ export function renderTornHub({ getState, showToast, force = false }) {
         const trainerMult = me.hasPersonalTrainer ? 1.35 : 1.0;
         const happyMult = getHappyBonusMult(me);
         const addPen = (me.addiction || 0) >= 25 ? 0.8 : 1.0;
+        const evMult = getActiveCityEvent().id === "gym_hour" ? 1.35 : 1.0;
         const stats = { str: 10, def: 10, spd: 10, dex: 10, ...(me.stats || {}) };
-        const gain = Number((2 * gym.mult * eduMult * trainerMult * happyMult * addPen).toFixed(1));
+        const gain = Number((2 * gym.mult * eduMult * trainerMult * happyMult * addPen * evMult).toFixed(1));
         stats[stat] = Number((stats[stat] + gain).toFixed(1));
         const nextHappy = Math.max(100, (me.happy ?? 150) - 15);
         const newXp = (me.xp || 0) + 18;
         const newLevel = Math.max(me.level || 1, calcLevelFromXp(newXp));
         playSound("click");
         await updatePlayer(me.uid, { ...spent, energy: curEn - 5, stats, happy: nextHappy, xp: newXp, level: newLevel });
-        showToast(`${stat.toUpperCase()} +${gain} trainiert! (Happy-Boost ${happyMult.toFixed(2)}× · -5 En)`, "ok");
+        showToast(`${stat.toUpperCase()} +${gain} trainiert!${evMult > 1 ? " (🏋️ Happy-Hour +35%!)" : ""} (Happy-Boost ${happyMult.toFixed(2)}× · -5 En)`, "ok");
       },
       onHireTrainer: async () => {
         if (me.hasPersonalTrainer) return;
@@ -1615,36 +1636,45 @@ export function renderTornHub({ getState, showToast, force = false }) {
             rpgSkills: sk.rpgSkills
           });
           showToast(`🏆 ${f.targetName} besiegt! +${(f.npcReward || 0).toLocaleString("de-DE")} € & +${f.npcXp} XP!`, "ok");
-        } else if (outcome === "mug" && target) {
-          const lossMult = target.houseUpgrades?.guard ? 0.35 : 0.50;
-          const steal = Math.round((target.cash || 0) * lossMult) + (target.bounty || 0);
-          await updatePlayer(me.uid, { cash: (me.cash || 0) + steal, pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills });
-          await updatePlayer(target.uid, { cash: Math.max(0, (target.cash || 0) - Math.round((target.cash || 0) * lossMult)), bounty: 0, hospitalUntil: Date.now() + 60000 });
-          await addEvent(`💰 ${me.name} hat ${target.name} ausgeraubt (+${steal.toLocaleString("de-DE")} €)!`);
-          showToast(`Ausgeraubt! +${steal.toLocaleString("de-DE")} €`, "ok");
-        } else if (outcome === "hosp" && target) {
-          await updatePlayer(me.uid, { pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills });
-          await updatePlayer(target.uid, { hospitalUntil: Date.now() + 300000 });
-          await addEvent(`🏥 ${me.name} hat ${target.name} für 5 Min. ins Krankenhaus geschickt!`);
-          showToast(`${target.name} liegt für 5 Min. im Krankenhaus!`, "ok");
-        } else if (outcome === "raid" && target) {
-          if (target.houseUpgrades?.guard) {
-            playSound("siren");
-            await addEvent(`🚨 ${me.name} versuchte bei ${target.name} einzubrechen, aber die Wach-Zentrale schlug Alarm!`);
-            showToast(`Einbruch abgewehrt! ${target.name} hat eine Wach-Zentrale!`, "err");
-            return;
+        } else if (target) {
+          const bountyClaim = target.bounty || 0;
+          const isGangWar = Boolean(me.gangName && target.gangName && me.gangName !== target.gangName);
+          const warPatch = isGangWar ? { gangWarPoints: (me.gangWarPoints || 0) + 10, gangBank: (me.gangBank || 0) + 2500 } : {};
+          const warMsg = isGangWar ? " (+10 🔥 Kriegs-Punkte!)" : "";
+
+          if (outcome === "mug") {
+            const lossMult = target.houseUpgrades?.guard ? 0.35 : 0.50;
+            const steal = Math.round((target.cash || 0) * lossMult) + bountyClaim;
+            await updatePlayer(me.uid, { cash: (me.cash || 0) + steal, pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills, ...warPatch });
+            await updatePlayer(target.uid, { cash: Math.max(0, (target.cash || 0) - Math.round((target.cash || 0) * lossMult)), bounty: 0, hospitalUntil: Date.now() + 60000 });
+            await addEvent(`💰 ${me.name} hat ${target.name} ausgeraubt (+${steal.toLocaleString("de-DE")} €)!${warMsg}`);
+            showToast(`Ausgeraubt! +${steal.toLocaleString("de-DE")} €${warMsg}`, "ok");
+          } else if (outcome === "hosp") {
+            await updatePlayer(me.uid, { cash: (me.cash || 0) + bountyClaim, pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills, ...warPatch });
+            await updatePlayer(target.uid, { bounty: 0, hospitalUntil: Date.now() + 300000 });
+            await addEvent(`🏥 ${me.name} hat ${target.name} für 5 Min. ins Krankenhaus geschickt!${bountyClaim ? ` (+${bountyClaim.toLocaleString("de-DE")} € Kopfgeld)` : ""}${warMsg}`);
+            showToast(`${target.name} liegt für 5 Min. im Krankenhaus!${bountyClaim ? ` +${bountyClaim.toLocaleString("de-DE")} € Kopfgeld` : ""}${warMsg}`, "ok");
+          } else if (outcome === "raid") {
+            if (target.houseUpgrades?.guard) {
+              playSound("siren");
+              await addEvent(`🚨 ${me.name} versuchte bei ${target.name} einzubrechen, aber die Wach-Zentrale schlug Alarm!`);
+              showToast(`Einbruch abgewehrt! ${target.name} hat eine Wach-Zentrale!`, "err");
+              return;
+            }
+            const alarmDmg = target.houseUpgrades?.alarm ? 20 : 0;
+            const stealCash = Math.round((target.cash || 0) * 0.15) + 2500 + bountyClaim;
+            const res = { ...(me.resources || {}), plants: (me.resources?.plants || 0) + 5, iron: (me.resources?.iron || 0) + 5 };
+            playSound("win");
+            await updatePlayer(me.uid, { cash: (me.cash || 0) + stealCash, hp: Math.max(10, (me.hp ?? 100) - alarmDmg), resources: res, pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills, ...warPatch });
+            if (bountyClaim > 0) await updatePlayer(target.uid, { bounty: 0 });
+            await addEvent(`🏠 ${me.name} ist bei ${target.name} eingebrochen und hat Rohstoffe + ${stealCash.toLocaleString("de-DE")} € geplündert!${warMsg}`);
+            showToast(`Haus-Einbruch geglückt! +${stealCash.toLocaleString("de-DE")} €${alarmDmg ? " (Alarmanlage: -20 HP)" : ""}${warMsg}`, "ok");
+          } else {
+            const newXp = (me.xp || 0) + 120;
+            await updatePlayer(me.uid, { cash: (me.cash || 0) + bountyClaim, xp: newXp, level: Math.max(me.level || 1, calcLevelFromXp(newXp)), pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills, ...warPatch });
+            if (bountyClaim > 0) await updatePlayer(target.uid, { bounty: 0 });
+            showToast(`Kampf beendet! +120 Bonus-XP${bountyClaim ? ` & +${bountyClaim.toLocaleString("de-DE")} € Kopfgeld` : ""}${warMsg}`, "ok");
           }
-          const alarmDmg = target.houseUpgrades?.alarm ? 20 : 0;
-          const stealCash = Math.round((target.cash || 0) * 0.15) + 2500;
-          const res = { ...(me.resources || {}), plants: (me.resources?.plants || 0) + 5, iron: (me.resources?.iron || 0) + 5 };
-          playSound("win");
-          await updatePlayer(me.uid, { cash: (me.cash || 0) + stealCash, hp: Math.max(10, (me.hp ?? 100) - alarmDmg), resources: res, pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills });
-          await addEvent(`🏠 ${me.name} ist bei ${target.name} eingebrochen und hat Rohstoffe + ${stealCash.toLocaleString("de-DE")} € geplündert!`);
-          showToast(`Haus-Einbruch geglückt! +${stealCash.toLocaleString("de-DE")} €${alarmDmg ? " (Alarmanlage: -20 HP)" : ""}`, "ok");
-        } else {
-          const newXp = (me.xp || 0) + 120;
-          await updatePlayer(me.uid, { xp: newXp, level: Math.max(me.level || 1, calcLevelFromXp(newXp)), pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills });
-          showToast(`Kampf beendet! +120 Bonus-XP & +45 Kampf-XP`, "ok");
         }
       },
       onRevivePlayer: async (targetUid) => {
@@ -1665,14 +1695,15 @@ export function renderTornHub({ getState, showToast, force = false }) {
         await updatePlayer(me.uid, spent);
         showToast(`Spionage ${target.name}: Bargeld ${(target.cash || 0).toLocaleString("de-DE")} €, Kampfkraft ${calcBattlePower(target)}`, "ok");
       },
-      onPlaceBounty: async (targetUid) => {
+      onPlaceBounty: async (targetUid, amount = 10000) => {
         const target = st.players[targetUid];
-        const spent = spendMoney(me, 10000);
-        if (!spent || !target) return showToast("10.000 € benötigt!", "err");
+        const amt = Math.max(1000, Number(amount) || 10000);
+        const spent = spendMoney(me, amt);
+        if (!spent || !target) return showToast(`${amt.toLocaleString("de-DE")} € benötigt!`, "err");
         await updatePlayer(me.uid, spent);
-        await updatePlayer(targetUid, { bounty: (target.bounty || 0) + 10000 });
-        await addEvent(`🎯 10.000 € Kopfgeld auf ${target.name} ausgesetzt!`);
-        showToast(`10.000 € Kopfgeld auf ${target.name} ausgesetzt!`, "ok");
+        await updatePlayer(targetUid, { bounty: (target.bounty || 0) + amt });
+        await addEvent(`🎯 ${amt.toLocaleString("de-DE")} € Kopfgeld auf ${target.name} ausgesetzt!`);
+        showToast(`${amt.toLocaleString("de-DE")} € Kopfgeld auf ${target.name} ausgesetzt!`, "ok");
       }
     });
     if (activeSub === "gym") filterCardsByHeading(container, ["Gym"]);
@@ -2470,9 +2501,21 @@ export function renderTornHub({ getState, showToast, force = false }) {
         showToast("Demo-Season zurückgesetzt!", "ok");
       }
     });
+  } else if (activeSub === "profile") {
+    renderProfileView({ container, me });
   }
 
-  if (HOW_TO_TEXT[activeSub] && !container.querySelector(".how-to-box")) {
+  const cityEv = getActiveCityEvent();
+  if (cityEv && !container.querySelector(".city-event-banner")) {
+    const evBox = document.createElement("div");
+    evBox.className = "how-to-box city-event-banner";
+    evBox.style.borderColor = "rgba(56,189,248,0.4)";
+    evBox.style.background = "rgba(56,189,248,0.08)";
+    evBox.innerHTML = `<strong>${cityEv.icon} Stadt-Event: ${cityEv.title}</strong> — <span>${cityEv.desc}</span>`;
+    container.prepend(evBox);
+  }
+
+  if (HOW_TO_TEXT[activeSub] && !container.querySelector(".how-to-box:not(.city-event-banner)")) {
     const box = document.createElement("div");
     box.className = "how-to-box";
     box.innerHTML = `<strong>ℹ️ Wie funktioniert das?</strong> <span>${HOW_TO_TEXT[activeSub]}</span>`;

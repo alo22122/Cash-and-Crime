@@ -13,8 +13,9 @@ import {
   getUid
 } from "./firebase-service.js";
 import { startHackMinigame, startSafeMinigame, runCrashRound } from "./minigames.js";
-import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=27";
-import { CITY_STOCKS } from "./data/catalog.js";
+import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=28";
+import { CITY_STOCKS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, MEDS, DRUGS, TOOLS, RESOURCES, INTERMEDIATES } from "./data/catalog.js?v=24";
+import { BOOSTERS } from "./systems/npc-shop.js?v=26";
 import { getHouseMaxEnergy } from "./systems/factions.js";
 import { getMaxNerve } from "./systems/crimes.js";
 
@@ -714,26 +715,101 @@ function renderProperties(me) {
   }
 }
 
+function resolveMarketItemMeta(itemKey, itemName) {
+  if (WEAPONS_PRIMARY[itemKey]) return { name: WEAPONS_PRIMARY[itemKey].name, cat: "weapons", bucket: "gear", slot: "primary" };
+  if (WEAPONS_MELEE[itemKey]) return { name: WEAPONS_MELEE[itemKey].name, cat: "weapons", bucket: "gear", slot: "melee" };
+  if (WEAPONS_THROWABLE[itemKey]) return { name: WEAPONS_THROWABLE[itemKey].name, cat: "weapons", bucket: "gear", slot: "throwable" };
+  if (ARMOR_BODY[itemKey]) return { name: ARMOR_BODY[itemKey].name, cat: "armor", bucket: "gear", slot: "body" };
+  if (ARMOR_HELMET[itemKey]) return { name: ARMOR_HELMET[itemKey].name, cat: "armor", bucket: "gear", slot: "helmet" };
+  if (BOOSTERS[itemKey]) return { name: BOOSTERS[itemKey].name, cat: "consumables", bucket: "boosters" };
+  if (MEDS[itemKey]) return { name: MEDS[itemKey].name, cat: "consumables", bucket: "meds" };
+  if (DRUGS[itemKey]) return { name: DRUGS[itemKey].name, cat: "consumables", bucket: "drugs" };
+  if (TOOLS[itemKey]) return { name: TOOLS[itemKey].name, cat: "tools", bucket: "inventory" };
+  if (RESOURCES[itemKey]) return { name: RESOURCES[itemKey].name, cat: "tools", bucket: "resources" };
+  if (INTERMEDIATES[itemKey]) return { name: INTERMEDIATES[itemKey].name, cat: "tools", bucket: "intermediates" };
+  if (ITEMS[itemKey]) return { name: ITEMS[itemKey].name, cat: "tools", bucket: "inventory" };
+  return { name: itemName || itemKey, cat: "tools", bucket: "inventory" };
+}
+
+function getMarketHistory() {
+  try { return JSON.parse(localStorage.getItem("cc_market_history") || "[]"); } catch { return []; }
+}
+
+function recordMarketSale(name, price) {
+  const hist = getMarketHistory();
+  hist.unshift({ name, price, at: Date.now() });
+  localStorage.setItem("cc_market_history", JSON.stringify(hist.slice(0, 15)));
+}
+
+function applyMarketItemToPlayer(player, m, meta, qty) {
+  if (meta.bucket === "gear") {
+    const prevList = player.ownedGear?.[meta.slot] || [];
+    const ownedGear = { ...(player.ownedGear || {}), [meta.slot]: [...new Set([...prevList, m.itemKey])] };
+    return { ownedGear };
+  }
+  const bucketName = meta.bucket;
+  const cur = player[bucketName] || {};
+  const nextBucket = { ...cur, [m.itemKey]: (cur[m.itemKey] || 0) + qty };
+  const patch = { [bucketName]: nextBucket };
+  if (m.itemKey === "securityModule") patch.security = (player.security || 1) + qty;
+  return patch;
+}
+
+let marketFilterWired = false;
 function renderMarket() {
   const list = document.getElementById("market-list");
+  const histEl = document.getElementById("market-history-list");
+  const searchEl = document.getElementById("market-search");
+  const catEl = document.getElementById("market-cat");
+  const sortEl = document.getElementById("market-sort");
   const me = getMe();
   if (!list || !me) return;
-  list.innerHTML = "";
 
-  if (state.market.length === 0) {
-    list.innerHTML = `<p class="muted">Aktuell keine Angebote auf dem Marktplatz.</p>`;
+  if (!marketFilterWired) {
+    marketFilterWired = true;
+    searchEl?.addEventListener("input", () => renderMarket());
+    catEl?.addEventListener("change", () => renderMarket());
+    sortEl?.addEventListener("change", () => renderMarket());
+  }
+
+  if (histEl) {
+    const hist = getMarketHistory();
+    histEl.innerHTML = hist.length
+      ? hist.slice(0, 8).map((h) => `<span class="chip">🏷️ ${h.name}: <strong>${fmt(h.price)}</strong></span>`).join("")
+      : `<span class="muted">Noch keine abgeschlossenen Verkäufe aufgezeichnet.</span>`;
+  }
+
+  const q = (searchEl?.value || "").trim().toLowerCase();
+  const cat = catEl?.value || "all";
+  const sort = sortEl?.value || "newest";
+
+  const enriched = state.market.map((m) => {
+    const meta = resolveMarketItemMeta(m.itemKey, m.itemName);
+    const qty = m.quantity || 1;
+    const price = m.unitPrice ?? m.price ?? 1000;
+    return { m, meta, qty, price };
+  }).filter(({ meta, m }) => {
+    if (cat !== "all" && meta.cat !== cat) return false;
+    if (q && !meta.name.toLowerCase().includes(q) && !(m.sellerName || "").toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  if (sort === "price_asc") enriched.sort((a, b) => a.price - b.price);
+  else if (sort === "price_desc") enriched.sort((a, b) => b.price - a.price);
+
+  list.innerHTML = "";
+  if (enriched.length === 0) {
+    list.innerHTML = `<p class="muted">Keine passenden Angebote auf dem Marktplatz.</p>`;
     return;
   }
 
-  for (const m of state.market) {
-    const item = ITEMS[m.itemKey];
-    if (!item) continue;
+  for (const { m, meta, qty, price } of enriched) {
     const isMine = m.sellerUid === me.uid;
     const row = document.createElement("div");
     row.className = "row-item";
     row.innerHTML = `
       <div class="row-info">
-        <strong>${m.quantity}× ${item.name} — ${fmt(m.unitPrice)}</strong>
+        <strong>${qty}× ${meta.name} — ${fmt(price)}</strong>
         <span>Verkäufer: ${m.sellerName}</span>
       </div>
       <button class="btn ${isMine ? "btn-ghost" : "btn-primary"} btn-sm">${isMine ? "Zurückziehen" : "Kaufen"}</button>
@@ -742,31 +818,28 @@ function renderMarket() {
     row.querySelector("button").addEventListener("click", async () => {
       const latest = getMe();
       if (isMine) {
-        const inv = { ...(latest.inventory || {}), [m.itemKey]: (latest.inventory?.[m.itemKey] || 0) + m.quantity };
-        await updatePlayer(latest.uid, { inventory: inv });
+        const patch = applyMarketItemToPlayer(latest, m, meta, qty);
+        await updatePlayer(latest.uid, patch);
         await removeMarketListing(m.id);
         showToast("Angebot zurückgezogen.", "warn");
         return;
       }
-      const spent = spendCleanMoney(latest, m.unitPrice);
+      const spent = spendCleanMoney(latest, price);
       if (!spent) {
         showToast("Nicht genug sauberes Geld!", "err");
         return;
       }
-      const inv = { ...(latest.inventory || {}), [m.itemKey]: (latest.inventory?.[m.itemKey] || 0) + m.quantity };
-      if (m.itemKey === "securityModule") {
-        await updatePlayer(latest.uid, { ...spent, inventory: inv, security: (latest.security || 1) + 1 });
-      } else {
-        await updatePlayer(latest.uid, { ...spent, inventory: inv });
-      }
+      const patch = applyMarketItemToPlayer(latest, m, meta, qty);
+      await updatePlayer(latest.uid, { ...spent, ...patch });
 
       const seller = state.players[m.sellerUid];
       if (seller) {
-        await updatePlayer(seller.uid, { bank: (seller.bank || 0) + m.unitPrice });
+        await updatePlayer(seller.uid, { bank: (seller.bank || 0) + price });
       }
+      recordMarketSale(meta.name, price);
       await removeMarketListing(m.id);
-      showToast(`${item.name} für ${fmt(m.unitPrice)} gekauft!`, "ok");
-      await addEvent(`${latest.name} kaufte ${item.name} von ${m.sellerName} (${fmt(m.unitPrice)}).`, "economy");
+      showToast(`${meta.name} für ${fmt(price)} gekauft!`, "ok");
+      await addEvent(`${latest.name} kaufte ${meta.name} von ${m.sellerName} (${fmt(price)}).`, "economy");
     });
 
     list.appendChild(row);

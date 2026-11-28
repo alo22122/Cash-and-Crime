@@ -83,13 +83,30 @@ export function renderFactionsAndEmpireView({
   const gangMap = {};
   for (const p of Object.values(players || {})) {
     if (p.gangName) {
-      if (!gangMap[p.gangName]) gangMap[p.gangName] = { name: p.gangName, color: p.gangColor || "#ef4444", members: [] };
+      if (!gangMap[p.gangName]) gangMap[p.gangName] = { name: p.gangName, color: p.gangColor || "#ef4444", members: [], warPoints: 0 };
       gangMap[p.gangName].members.push(p.name);
+      gangMap[p.gangName].warPoints += (p.gangWarPoints || 0);
     }
   }
-  const existingGangs = Object.values(gangMap);
+  const existingGangs = Object.values(gangMap).sort((a, b) => b.warPoints - a.warPoints);
 
   let html = `
+    <div class="card">
+      <h4>⚔️ Gang-Krieg-Arena (Territorium-Krieg)</h4>
+      <p class="subtitle">Jeder PvP-Sieg gegen ein Mitglied einer rivalisierenden Gang bringt <strong>+10 Kriegs-Punkte</strong> &amp; <strong>+2.500 €</strong> in deine Gang-Kasse!</p>
+      <div class="list-grid" style="margin-top:8px">
+        ${existingGangs.length ? existingGangs.map((g, idx) => `
+          <div class="list-item">
+            <div>
+              <strong>#${idx + 1} <span style="color:${g.color}">${g.name}</span></strong>
+              <span class="muted" style="font-size:0.82rem">(${g.members.length} Mitglieder)</span>
+            </div>
+            <span class="badge" style="color:#f5c451">🔥 ${g.warPoints} Kriegs-Punkte</span>
+          </div>
+        `).join("") : `<p class="muted">Noch keine Gangs gegründet.</p>`}
+      </div>
+    </div>
+
     <div class="card">
       <h4>🏴‍☠️ Eigene Gang, Kasse &amp; Organized Crimes (OC)</h4>
       <p class="subtitle">Aktuelle Gang: <strong style="color:${me.gangColor || "#f5c451"}">${me.gangName || "Keine Gang"}</strong></p>
