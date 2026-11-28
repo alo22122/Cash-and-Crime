@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=22" />
+  <link rel="stylesheet" href="./styles.css?v=23" />
 </head>
 <body>
   <!-- LOBBY / JOIN OVERLAY -->
@@ -91,12 +91,16 @@
           <span id="hud-cash" class="stat-val mono text-green">0 €</span>
         </div>
         <div class="stat-pill">
-          <span class="stat-label">Bank (Sicher)</span>
+          <span class="stat-label">City-Bank</span>
           <span id="hud-bank" class="stat-val mono text-gold">0 €</span>
         </div>
-        <div class="stat-pill">
+        <div class="stat-pill" style="display:none">
           <span class="stat-label">Schwarzgeld</span>
           <span id="hud-dirty" class="stat-val mono text-red">0 €</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Happy (Gym)</span>
+          <span id="hud-happy" class="stat-val mono text-gold">150</span>
         </div>
         <div class="stat-pill">
           <span class="stat-label">Heat / Fahndung</span>
@@ -139,6 +143,8 @@
           <summary>🔫 Unterwelt</summary>
           <div class="nav-dropdown-items">
             <button class="torn-nav-btn" data-sub="crimes">Verbrechen</button>
+            <button class="torn-nav-btn" data-sub="mega_heists">Mega-Heists</button>
+            <button class="torn-nav-btn" data-sub="heat_lawyer">Fahndung</button>
             <button class="torn-nav-btn" data-sub="jail">Knast</button>
             <button class="torn-nav-btn" data-sub="hospital">Krankenhaus</button>
             <button class="torn-nav-btn" data-sub="dealer">Drogen-Dealer</button>
@@ -162,7 +168,6 @@
             <button class="torn-nav-btn" data-sub="shop">NPC-Shop</button>
             <button class="torn-nav-btn" data-sub="inventory">Inventar</button>
             <button class="torn-nav-btn" data-sub="bank">Bank</button>
-            <button class="torn-nav-btn" data-sub="launder">Geldwäsche</button>
             <button class="torn-nav-btn" data-sub="blackmarket">Schwarzmarkt</button>
             <button class="torn-nav-btn" data-sub="stocks_view">Aktienmarkt</button>
           </div>
@@ -194,7 +199,6 @@
         <details class="nav-dropdown">
           <summary>🎰 Freizeit</summary>
           <div class="nav-dropdown-items">
-            <button class="torn-nav-btn" data-sub="racing">Street-Racing</button>
             <button class="torn-nav-btn" data-sub="casino">Casino</button>
             <button class="torn-nav-btn" data-sub="fixed_deposit">Festgeld</button>
             <button class="torn-nav-btn" data-sub="lotto">Lotto</button>
@@ -418,6 +422,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=22"></script>
+  <script type="module" src="./app.js?v=23"></script>
 </body>
 </html>

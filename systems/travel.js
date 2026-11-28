@@ -65,8 +65,17 @@ export function renderTravelView({
           <button class="btn btn-gold btn-sm" id="btn-fly-home">✈️ Zurück nach Neon-City fliegen</button>
         </div>
         ${c.special === "rehab" ? `<button class="btn btn-ghost btn-sm" id="btn-rehab">🏥 Schweiz-Rehab: Sucht heilen (1.500 €)</button>` : ""}
-        ${c.special === "hunting" ? `<button class="btn btn-danger btn-sm" id="btn-hunt">🦁 Großwildjagd (-10 Energy · +400–1.200 €)</button>` : ""}
-        ${c.special === "safe" ? `<button class="btn btn-ghost btn-sm" id="btn-cayman-dep">🏦 2.000 € auf Cayman-Konto sichern</button>` : ""}
+        ${c.special === "hunting" ? `<button class="btn btn-danger btn-sm" id="btn-hunt">🦁 Großwildjagd (-10 Energy · +1.500–4.500 €)</button>` : ""}
+        ${c.special === "safe" ? `
+          <div style="margin-top:8px;padding:10px;border-radius:8px;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.35)">
+            <strong>🏝️ Cayman Offshore-Tresor (100% unknackbar!):</strong>
+            <span class="mono">Aktuell gesichert: ${(me.caymanBank || 0).toLocaleString("de-DE")} €</span>
+            <div class="btn-row" style="margin-top:8px">
+              <button class="btn btn-primary btn-sm" id="btn-cayman-dep">🏦 Alles Bargeld sichern (${Math.round(me.cash || 0).toLocaleString("de-DE")} €)</button>
+              <button class="btn btn-ghost btn-sm" id="btn-cayman-wd" ${(me.caymanBank || 0) <= 0 ? "disabled" : ""}>📤 Alles abheben</button>
+            </div>
+          </div>
+        ` : ""}
       </div>
     `;
   } else {
@@ -117,6 +126,7 @@ export function renderTravelView({
   container.querySelector("#btn-fly-home")?.addEventListener("click", () => onFlyHome());
   container.querySelector("#btn-rehab")?.addEventListener("click", () => onRehabSwitzerland());
   container.querySelector("#btn-hunt")?.addEventListener("click", () => onHuntSouthAfrica());
-  container.querySelector("#btn-cayman-dep")?.addEventListener("click", () => onCaymanDeposit());
+  container.querySelector("#btn-cayman-dep")?.addEventListener("click", () => onCaymanDeposit(true));
+  container.querySelector("#btn-cayman-wd")?.addEventListener("click", () => onCaymanDeposit(false));
   container.querySelector("#btn-sell-suitcase")?.addEventListener("click", () => onSellSuitcase());
 }

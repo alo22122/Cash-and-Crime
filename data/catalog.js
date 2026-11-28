@@ -116,7 +116,9 @@ export const WEAPONS_PRIMARY = {
   uzi: { id: "uzi", name: "Uzi SMG", cost: 5200, dmg: 32, acc: 64, ammoType: "hollow" },
   shotgun: { id: "shotgun", name: "Pump-Shotgun", cost: 7400, dmg: 44, acc: 60, ammoType: "hollow" },
   ak47: { id: "ak47", name: "AK-47 Sturmgewehr", cost: 14500, dmg: 56, acc: 74, ammoType: "ap" },
-  sniper: { id: "sniper", name: "Scharfschützengewehr", cost: 28000, dmg: 78, acc: 86, ammoType: "ap" }
+  sniper: { id: "sniper", name: "Scharfschützengewehr", cost: 48000, dmg: 78, acc: 86, ammoType: "ap" },
+  minigun: { id: "minigun", name: "Vulcan Minigun", cost: 2500000, dmg: 118, acc: 78, ammoType: "ap" },
+  railgun: { id: "railgun", name: "Neon-Railgun (Endgame)", cost: 10000000, dmg: 168, acc: 94, ammoType: "ap" }
 };
 
 export const WEAPONS_MELEE = {
@@ -126,7 +128,8 @@ export const WEAPONS_MELEE = {
   machete: { id: "machete", name: "Machete", cost: 2100, dmg: 24, acc: 74 },
   taser: { id: "taser", name: "Taser", cost: 3200, dmg: 20, acc: 90 },
   katana: { id: "katana", name: "Katana", cost: 6800, dmg: 36, acc: 82 },
-  chainsaw: { id: "chainsaw", name: "Kettensäge", cost: 12000, dmg: 48, acc: 66 }
+  chainsaw: { id: "chainsaw", name: "Kettensäge", cost: 12000, dmg: 48, acc: 66 },
+  plasmaBlade: { id: "plasmaBlade", name: "Plasma-Klinge", cost: 1200000, dmg: 88, acc: 88 }
 };
 
 export const WEAPONS_THROWABLE = {
@@ -134,22 +137,24 @@ export const WEAPONS_THROWABLE = {
   smoke: { id: "smoke", name: "Rauchgranate", cost: 350, dmg: 4, effect: "evade" },
   molotov: { id: "molotov", name: "Molotow-Cocktail", cost: 650, dmg: 26, effect: "burn" },
   frag: { id: "frag", name: "Splittergranate", cost: 1400, dmg: 42, effect: "burst" },
-  c4: { id: "c4", name: "C4-Ladung", cost: 3800, dmg: 68, effect: "breach" }
+  c4: { id: "c4", name: "C4-Ladung", cost: 18000, dmg: 78, effect: "breach" }
 };
 
 export const ARMOR_BODY = {
   leather: { id: "leather", name: "Lederjacke", cost: 600, def: 8 },
   lightKevlar: { id: "lightKevlar", name: "Leichte Kevlar", cost: 2400, def: 18 },
   tacticalVest: { id: "tacticalVest", name: "Taktische Weste", cost: 6500, def: 30 },
-  heavyVest: { id: "heavyVest", name: "Schwere Einsatzweste", cost: 15000, def: 46 },
-  juggernaut: { id: "juggernaut", name: "Juggernaut-Anzug", cost: 38000, def: 68 }
+  heavyVest: { id: "heavyVest", name: "Schwere Einsatzweste", cost: 25000, def: 46 },
+  juggernaut: { id: "juggernaut", name: "Juggernaut-Anzug", cost: 180000, def: 68 },
+  exoSuit: { id: "exoSuit", name: "Cyber-Exo-Anzug", cost: 3200000, def: 96 }
 };
 
 export const ARMOR_HELMET = {
   moto: { id: "moto", name: "Motorradhelm", cost: 400, def: 5 },
   steel: { id: "steel", name: "Stahlhelm", cost: 1800, def: 12 },
   ballistic: { id: "ballistic", name: "Ballistischer Helm", cost: 5200, def: 22 },
-  nvg: { id: "nvg", name: "Nachtsicht-Taktikhelm", cost: 14000, def: 34 }
+  nvg: { id: "nvg", name: "Nachtsicht-Taktikhelm", cost: 24000, def: 34 },
+  titanHelmet: { id: "titanHelmet", name: "Titan-Kampfhelm", cost: 1800000, def: 56 }
 };
 
 export const AMMO_TYPES = {
@@ -166,12 +171,19 @@ export const MEDS = {
   rehab: { id: "rehab", name: "Rehab-Serum", cost: 2200, heal: 25, reduceSec: 20, addictionReduce: 40 }
 };
 
+export const HAPPY_ITEMS = {
+  candyBox: { id: "candyBox", name: "Schoko-Box", cost: 800, happy: 150, desc: "+150 Happy für Gym-Training" },
+  energyBar: { id: "energyBar", name: "Luxus-Protein-Riegel", cost: 2200, happy: 350, desc: "+350 Happy für Gym-Training" },
+  champagne: { id: "champagne", name: "VIP-Champagner", cost: 12000, happy: 800, desc: "+800 Happy (Happy-Jump!)" },
+  eroticDvd: { id: "eroticDvd", name: "Sammler-DVD-Box", cost: 35000, happy: 1600, desc: "+1.600 Happy (Mega Happy-Jump!)" }
+};
+
 export const DRUGS = {
-  weed: { id: "weed", name: "Gras", cost: 180, gymBoost: 1.15, addiction: 4, odChance: 0.01 },
-  speed: { id: "speed", name: "Speed", cost: 520, gymBoost: 1.35, addiction: 10, odChance: 0.04 },
-  coke: { id: "coke", name: "Koks", cost: 1250, gymBoost: 1.6, addiction: 16, odChance: 0.07 },
-  xanax: { id: "xanax", name: "Xanax", cost: 2400, gymBoost: 2.0, addiction: 22, odChance: 0.1 },
-  ecstasy: { id: "ecstasy", name: "Ecstasy", cost: 900, gymBoost: 1.45, addiction: 12, odChance: 0.05 }
+  weed: { id: "weed", name: "Gras", cost: 180, gymBoost: 1.15, happyGain: 120, addiction: 4, odChance: 0.01 },
+  speed: { id: "speed", name: "Speed", cost: 520, gymBoost: 1.35, happyGain: 250, addiction: 10, odChance: 0.04 },
+  coke: { id: "coke", name: "Koks", cost: 1250, gymBoost: 1.6, happyGain: 450, addiction: 16, odChance: 0.07 },
+  xanax: { id: "xanax", name: "Xanax", cost: 2400, gymBoost: 2.0, happyGain: 700, addiction: 22, odChance: 0.1 },
+  ecstasy: { id: "ecstasy", name: "Ecstasy", cost: 900, gymBoost: 1.45, happyGain: 900, addiction: 12, odChance: 0.05 }
 };
 
 export const COUNTRIES = {

@@ -1,4 +1,4 @@
-// Rundenbasiertes Kampfsystem (Primär, Sekundär, Nahkampf, Granaten, Fliehen), Mug 50% / Hospital 300s / Leave, Revive, Munition, Waffen-Mods, Drogen-Cooldown & Sucht-Debuff
+// Komplettes Gym-Overhaul (8 Gyms, Happy-Jump, Trainer), High-End Arsenal (+1..+5 Upgrades), Taktischer Rundenkampf & NPC-Bosse
 import {
   WEAPONS_PRIMARY,
   WEAPONS_MELEE,
@@ -8,18 +8,29 @@ import {
   AMMO_TYPES,
   WEAPON_MODS,
   MEDS,
-  DRUGS
+  DRUGS,
+  HAPPY_ITEMS
 } from "../data/catalog.js";
 
 export const GYMS = [
-  { id: "backyard", name: "Hinterhof-Gym", cost: 0, mult: 1.0, trainCost: 25 },
-  { id: "boxing", name: "Boxclub", cost: 1500, mult: 1.4, trainCost: 60 },
-  { id: "palace", name: "Fitness-Palast", cost: 6500, mult: 1.9, trainCost: 140 },
-  { id: "dojo", name: "Elite-Dojo", cost: 20000, mult: 2.6, trainCost: 300 },
-  { id: "military", name: "Militär-Camp", cost: 65000, mult: 3.6, trainCost: 650 }
+  { id: "backyard", name: "Hinterhof-Gym", cost: 0, mult: 1.0, trainCost: 50 },
+  { id: "boxing", name: "Boxclub", cost: 2500, mult: 1.5, trainCost: 180 },
+  { id: "palace", name: "Fitness-Palast", cost: 18000, mult: 2.2, trainCost: 500 },
+  { id: "dojo", name: "Elite-Dojo", cost: 85000, mult: 3.1, trainCost: 1400 },
+  { id: "military", name: "Militär-Camp", cost: 350000, mult: 4.2, trainCost: 3500 },
+  { id: "cyberlab", name: "Cyber-Labor", cost: 1200000, mult: 5.5, trainCost: 9000 },
+  { id: "titan", name: "Titan-Bunker", cost: 3500000, mult: 6.8, trainCost: 22000 },
+  { id: "orbit", name: "Orbit-Arena", cost: 10000000, mult: 8.5, trainCost: 55000 }
 ];
 
-export const DRUG_COOLDOWN_MS = 12 * 60 * 1000; // 12 Minuten Cooldown
+export const NPC_BOSSES = [
+  { id: "npc_thug", name: "Straßen-Schläger", level: 2, power: 95, hp: 90, reward: 1200, xp: 35 },
+  { id: "npc_enforcer", name: "Kartell-Vollstrecker", level: 6, power: 240, hp: 140, reward: 6500, xp: 80 },
+  { id: "npc_merc", name: "Cyber-Söldner", level: 12, power: 620, hp: 220, reward: 32000, xp: 180 },
+  { id: "npc_don", name: "Syndikat-Pate (Boss)", level: 20, power: 1600, hp: 360, reward: 185000, xp: 420 }
+];
+
+export const DRUG_COOLDOWN_MS = 12 * 60 * 1000;
 
 export function isHospitalized(player) {
   return Boolean(player?.hospitalUntil && player.hospitalUntil > Date.now());
@@ -35,10 +46,17 @@ export function getDrugCooldownSec(player) {
   return Math.max(0, Math.ceil((player.drugCooldownUntil - Date.now()) / 1000));
 }
 
+export function getHappyBonusMult(player) {
+  const happy = Math.max(0, player?.happy ?? 150);
+  // Bis zu +150% Boost bei 5.000+ Happy
+  return 1 + Math.min(1.5, happy / 3500);
+}
+
 export function calcBattlePower(p) {
   const s = p.stats || { str: 10, def: 10, spd: 10, dex: 10 };
   const eq = p.loadout || {};
-  const primDmg = eq.primary ? (WEAPONS_PRIMARY[eq.primary]?.dmg || 0) : 0;
+  const upgLv = p.weaponUpgrades?.primary || 0;
+  const primDmg = (eq.primary ? (WEAPONS_PRIMARY[eq.primary]?.dmg || 0) : 0) * (1 + upgLv * 0.12);
   const meleeDmg = eq.melee ? (WEAPONS_MELEE[eq.melee]?.dmg || 0) : 0;
   const bodyDef = eq.body ? (ARMOR_BODY[eq.body]?.def || 0) : 0;
   const helmDef = eq.helmet ? (ARMOR_HELMET[eq.helmet]?.def || 0) : 0;
@@ -60,13 +78,19 @@ export function getActiveFight() {
 }
 export function startTurnFight(me, target) {
   activeFight = {
-    targetUid: target.uid,
+    targetUid: target.uid || target.id,
     targetName: target.name,
+    isNpc: Boolean(target.isNpc),
+    npcReward: target.reward || 0,
+    npcXp: target.xp || 0,
+    npcPower: target.power || 0,
     myHp: me.hp ?? 100,
     enemyHp: target.hp ?? 100,
+    enemyMaxHp: target.hp ?? 100,
     enemyStunned: false,
     myEvade: false,
     enemyArmorBroken: false,
+    adrenalineUsed: false,
     won: false,
     log: [`⚔️ Rundenkampf gegen ${target.name} gestartet!`]
   };
@@ -81,6 +105,9 @@ export function renderCombatView({
   players,
   onTrainStat,
   onUnlockGym,
+  onHireTrainer,
+  onBuyUseHappy,
+  onUpgradeWeapon,
   onBuyEquip,
   onBuyAmmo,
   onBuyMod,
@@ -89,6 +116,7 @@ export function renderCombatView({
   onUseDrug,
   onBuyDrug,
   onStartFight,
+  onFightNpcBoss,
   onFightMove,
   onFinishFight,
   onRevivePlayer,
@@ -104,6 +132,9 @@ export function renderCombatView({
   const eq = me.loadout || {};
   const canRevive = me.job === "doctor" || (me.courses || []).includes("edu_bio");
   const addiction = me.addiction || 0;
+  const happy = Math.round(me.happy ?? 150);
+  const happyMult = getHappyBonusMult(me);
+  const primUpg = me.weaponUpgrades?.primary || 0;
 
   let html = "";
 
@@ -111,34 +142,43 @@ export function renderCombatView({
     html += `
       <div class="card jail-banner">
         <h3>🏥 Du liegst im Krankenhaus! (${hospSec}s verbleibend)</h3>
-        <p>Nutze Medizin-Items, warte ab oder lass dich von einem Arzt wiederbeleben.</p>
+        <p>Nutze Medizin-Items im Krankenhaus-Menü, warte ab oder lass dich wiederbeleben.</p>
       </div>
     `;
   }
 
   if (activeFight) {
+    const primAcc = eq.primary ? (WEAPONS_PRIMARY[eq.primary]?.acc || 70) : 70;
+    const hitChance = Math.min(97, Math.max(45, Math.round(primAcc + (s.spd - 10) * 0.2)));
     html += `
       <div class="combat-arena">
         <div class="crime-top">
           <h4>⚔️ Rundenkampf vs. ${activeFight.targetName}</h4>
-          <span class="badge">Du: ${activeFight.myHp} HP · Gegner: ${activeFight.enemyHp} HP</span>
+          <span class="badge">Du: ${activeFight.myHp} HP · Gegner: ${activeFight.enemyHp}/${activeFight.enemyMaxHp} HP · Trefferchance: ${hitChance}%</span>
         </div>
         <div class="combat-log">${activeFight.log.map((l) => `<div>${l}</div>`).join("")}</div>
         ${activeFight.won
-          ? `
-            <div class="btn-row">
-              <button class="btn btn-gold btn-sm btn-finish-fight" data-outcome="mug">💰 Ausrauben (bis 50% Bargeld)</button>
-              <button class="btn btn-danger btn-sm btn-finish-fight" data-outcome="hosp">🏥 Krankenhaus (5 Min.)</button>
-              <button class="btn btn-primary btn-sm btn-finish-fight" data-outcome="raid">🏠 Haus-Einbruch (Plündern)</button>
-              <button class="btn btn-ghost btn-sm btn-finish-fight" data-outcome="leave">👋 Liegen lassen (+Bonus XP)</button>
-            </div>
-          `
+          ? activeFight.isNpc
+            ? `
+              <div class="btn-row">
+                <button class="btn btn-gold btn-sm btn-finish-fight" data-outcome="npc_claim">💰 Sieg-Beute einsammeln (+${activeFight.npcReward.toLocaleString("de-DE")} €)</button>
+              </div>
+            `
+            : `
+              <div class="btn-row">
+                <button class="btn btn-gold btn-sm btn-finish-fight" data-outcome="mug">💰 Ausrauben (bis 50% Bargeld)</button>
+                <button class="btn btn-danger btn-sm btn-finish-fight" data-outcome="hosp">🏥 Krankenhaus (5 Min.)</button>
+                <button class="btn btn-primary btn-sm btn-finish-fight" data-outcome="raid">🏠 Haus-Einbruch (Plündern)</button>
+                <button class="btn btn-ghost btn-sm btn-finish-fight" data-outcome="leave">👋 Liegen lassen (+Bonus XP)</button>
+              </div>
+            `
           : `
             <div class="btn-row">
               <button class="btn btn-primary btn-sm btn-fight-move" data-move="primary" ${!eq.primary ? "disabled" : ""}>🔫 Primärwaffe (${eq.primary ? WEAPONS_PRIMARY[eq.primary]?.name : "Keine"})</button>
-              <button class="btn btn-ghost btn-sm btn-fight-move" data-move="secondary">🔫 Sekundär (Backup-Pistole)</button>
+              <button class="btn btn-ghost btn-sm btn-fight-move" data-move="secondary">🔫 Backup-Pistole</button>
               <button class="btn btn-ghost btn-sm btn-fight-move" data-move="melee">🔪 Nahkampf (${eq.melee ? WEAPONS_MELEE[eq.melee]?.name : "Fäuste"})</button>
               <button class="btn btn-danger btn-sm btn-fight-move" data-move="throwable" ${!eq.throwable ? "disabled" : ""}>💣 Granate (${eq.throwable ? WEAPONS_THROWABLE[eq.throwable]?.name : "Keine"})</button>
+              <button class="btn btn-gold btn-sm btn-fight-move" data-move="adrenaline" ${activeFight.adrenalineUsed ? "disabled" : ""}>💉 Adrenalin (+35 HP)</button>
               <button class="btn btn-ghost btn-sm btn-fight-move" data-move="flee">🏃 Fliehen</button>
             </div>
           `}
@@ -146,43 +186,71 @@ export function renderCombatView({
     `;
   }
 
-  // 1. Battle-Stats & 5 Gyms
+  // 1. Gym-Overhaul (8 Gyms, Happy Jump, Personal Trainer, Formel-Erklärung)
   html += `
     <div class="card">
-      <h4>💪 Gym &amp; Battle-Stats (${currentGym.name} · ${currentGym.mult}×) ${addiction >= 25 ? `<span class="badge" style="color:#ef4444;">⚠️ Sucht-Debuff -20%!</span>` : ""}</h4>
+      <div class="card-head">
+        <h4>💪 Gym &amp; Training (${currentGym.name} · ${currentGym.mult}×)</h4>
+        <div class="btn-row">
+          <span class="badge" style="color:#f5c451">😊 Happy: ${happy.toLocaleString("de-DE")} (${happyMult.toFixed(2)}× Boost)</span>
+          ${me.hasPersonalTrainer ? `<span class="badge" style="color:#4ade80">🏋️ Personal-Trainer (+35%)</span>` : ""}
+          ${addiction >= 25 ? `<span class="badge" style="color:#ef4444;">⚠️ Sucht-Debuff -20%!</span>` : ""}
+        </div>
+      </div>
+
+      <div class="how-to-box" style="margin-top:8px">
+        <strong>ℹ️ So funktioniert das Training:</strong>
+        <span><b>Strength</b> = mehr Schaden · <b>Defense</b> = weniger Gegnerschaden · <b>Speed</b> = höhere Trefferchance · <b>Dexterity</b> = öfter Ausweichen. Pushe vor dem Training dein <b>Happy</b> (Süßigkeiten/Drogen) für bis zu <b>+150% Bonus-Zuwachs</b>!</span>
+      </div>
+
       <div class="resource-chips">
         <span class="chip">HP: <strong>${me.hp ?? 100}/100</strong></span>
         <span class="chip">Strength: <strong>${Math.round(s.str)}</strong></span>
         <span class="chip">Defense: <strong>${Math.round(s.def)}</strong></span>
         <span class="chip">Speed: <strong>${Math.round(s.spd)}</strong></span>
         <span class="chip">Dexterity: <strong>${Math.round(s.dex)}</strong></span>
-        <span class="chip">Sucht: <strong>${addiction}%</strong></span>
         <span class="chip">Kampfkraft: <strong>${calcBattlePower(me)}</strong></span>
       </div>
-      <div class="btn-row" style="margin-top:0.6rem;">
-        <button class="btn btn-primary btn-sm btn-train" data-stat="str">Strength (-5 Energy · ${currentGym.trainCost} €)</button>
-        <button class="btn btn-primary btn-sm btn-train" data-stat="def">Defense (-5 Energy · ${currentGym.trainCost} €)</button>
-        <button class="btn btn-primary btn-sm btn-train" data-stat="spd">Speed (-5 Energy · ${currentGym.trainCost} €)</button>
-        <button class="btn btn-primary btn-sm btn-train" data-stat="dex">Dexterity (-5 Energy · ${currentGym.trainCost} €)</button>
+
+      <div class="btn-row" style="margin-top:0.75rem;">
+        <button class="btn btn-primary btn-sm btn-train" data-stat="str">💪 Strength (-5 En · ${currentGym.trainCost.toLocaleString("de-DE")} €)</button>
+        <button class="btn btn-primary btn-sm btn-train" data-stat="def">🛡️ Defense (-5 En · ${currentGym.trainCost.toLocaleString("de-DE")} €)</button>
+        <button class="btn btn-primary btn-sm btn-train" data-stat="spd">⚡ Speed (-5 En · ${currentGym.trainCost.toLocaleString("de-DE")} €)</button>
+        <button class="btn btn-primary btn-sm btn-train" data-stat="dex">🌀 Dexterity (-5 En · ${currentGym.trainCost.toLocaleString("de-DE")} €)</button>
+        ${!me.hasPersonalTrainer ? `<button class="btn btn-gold btn-sm" id="btn-hire-trainer">🏋️ Personal-Trainer einstellen (25.000 € · +35% Gains)</button>` : ""}
       </div>
-      <div class="btn-row" style="margin-top:0.6rem;">
+
+      <h5 style="margin:12px 0 6px;color:#cbd5e1">😊 Happy-Jump Items (sofort für mehr Gym-Gains nutzen):</h5>
+      <div class="btn-row">
+        ${Object.values(HAPPY_ITEMS).map((h) => `
+          <button class="btn btn-ghost btn-sm btn-buy-happy" data-id="${h.id}">🍬 ${h.name} (+${h.happy} Happy · ${h.cost.toLocaleString("de-DE")} €)</button>
+        `).join("")}
+      </div>
+
+      <h5 style="margin:12px 0 6px;color:#cbd5e1">🏟️ 8 Gym-Stufen freischalten:</h5>
+      <div class="btn-row">
         ${GYMS.map((g) => `<button class="btn btn-ghost btn-sm btn-gym" data-gym="${g.id}" ${g.id === gymId ? "disabled" : ""}>${g.name} (${g.mult}× · ${g.cost.toLocaleString("de-DE")} €)</button>`).join("")}
       </div>
     </div>
   `;
 
-  // 2. 5-Slot-Loadout, Munition & Waffen-Mods
+  // 2. 5-Slot-Loadout, Waffen-Upgrades (+1..+5), Munition & Mods
+  const upgCost = (primUpg + 1) * 25000;
   html += `
     <div class="card">
-      <h4>🔫 5-Slot-Loadout, Munition &amp; Waffen-Mods</h4>
+      <div class="card-head">
+        <h4>🔫 Arsenal, Munition &amp; Waffen-Upgrades</h4>
+        <span class="badge">Primär-Upgrade: +${primUpg}/5 (+${primUpg * 12}% DMG)</span>
+      </div>
       <div class="resource-chips">
-        <span class="chip">Primär: <strong>${eq.primary ? WEAPONS_PRIMARY[eq.primary]?.name : "Keine"}</strong> ${me.weaponRarity ? `(${me.weaponRarity})` : ""}</span>
+        <span class="chip">Primär: <strong>${eq.primary ? WEAPONS_PRIMARY[eq.primary]?.name : "Keine"}</strong> ${primUpg > 0 ? `(+${primUpg})` : ""}</span>
         <span class="chip">Melee: <strong>${eq.melee ? WEAPONS_MELEE[eq.melee]?.name : "Keine"}</strong></span>
         <span class="chip">Granate: <strong>${eq.throwable ? WEAPONS_THROWABLE[eq.throwable]?.name : "Keine"}</strong></span>
         <span class="chip">Rüstung: <strong>${eq.body ? ARMOR_BODY[eq.body]?.name : "Keine"}</strong></span>
         <span class="chip">Helm: <strong>${eq.helmet ? ARMOR_HELMET[eq.helmet]?.name : "Keiner"}</strong></span>
       </div>
       <div class="btn-row" style="margin-top:0.6rem;">
+        ${eq.primary && primUpg < 5 ? `<button class="btn btn-gold btn-sm" id="btn-upgrade-primary">⬆️ Primärwaffe auf +${primUpg + 1} aufwerten (${upgCost.toLocaleString("de-DE")} €)</button>` : ""}
         ${Object.values(AMMO_TYPES).map((am) => `<button class="btn btn-ghost btn-sm btn-buy-ammo" data-id="${am.id}">+10× ${am.name} (${am.cost * 10} € · Vorrat: ${me.ammo?.[am.id] || 0})</button>`).join("")}
       </div>
       <div class="btn-row" style="margin-top:0.5rem;">
@@ -229,7 +297,7 @@ export function renderCombatView({
     </div>
   `;
 
-  // 3. Medizin & Drogen (Xanax +250 Energy, 12-Min Cooldown)
+  // 3. Medizin & Drogen
   html += `<div class="card"><h4>💊 Medizin &amp; Drogen ${drugCdSec > 0 ? `<span class="badge">⏳ Drogen-Cooldown: ${Math.ceil(drugCdSec / 60)}m</span>` : ""}</h4><div class="crime-grid">`;
   for (const m of Object.values(MEDS)) {
     const owned = me.meds?.[m.id] || 0;
@@ -246,7 +314,7 @@ export function renderCombatView({
   }
   for (const d of Object.values(DRUGS)) {
     const owned = me.drugs?.[d.id] || 0;
-    const extra = d.id === "xanax" ? "+250 Energy" : `Gym ${d.gymBoost}×`;
+    const extra = d.id === "xanax" ? `+250 En & +${d.happyGain} Happy` : `Gym ${d.gymBoost}× & +${d.happyGain} Happy`;
     html += `
       <div class="crime-item">
         <div class="crime-top"><strong>${d.name}</strong><span class="badge">${owned}×</span></div>
@@ -260,7 +328,7 @@ export function renderCombatView({
   }
   html += `</div></div>`;
 
-  // 4. Kopfgeld-Jäger-Board + PvP & Hospital Revive
+  // 4. Kopfgeld-Board + NPC-Unterwelt-Bosse + PvP-Ziele
   const others = Object.values(players || {}).filter((p) => p.uid !== me.uid);
   const activeBounties = Object.values(players || {}).filter((p) => (p.bounty || 0) > 0);
   if (activeBounties.length > 0) {
@@ -271,13 +339,28 @@ export function renderCombatView({
     html += `</div></div>`;
   }
 
+  html += `
+    <div class="card">
+      <h4>👹 NPC-Unterwelt-Bosse (Immer verfügbar · -10 Energy)</h4>
+      <div class="crime-grid" style="margin-top:8px">
+        ${NPC_BOSSES.map((b) => `
+          <div class="crime-item">
+            <div class="crime-top"><strong>${b.name}</strong><span class="badge">Lvl ${b.level} · Kraft ${b.power}</span></div>
+            <div class="crime-meta"><span>HP: ${b.hp}</span><span>Beute: ${b.reward.toLocaleString("de-DE")} €</span></div>
+            <button class="btn btn-danger btn-sm btn-fight-npc" data-npc="${b.id}" ${hosp || activeFight ? "disabled" : ""}>⚔️ Boss angreifen (-10 En)</button>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+
   html += `<div class="card"><h4>⚔️ PvP-Ziele, Revive &amp; Kopfgeld (-10 Energy pro Kampf)</h4><div class="list-grid">`;
   for (const target of others) {
     const targetHosp = isHospitalized(target);
     html += `
       <div class="list-item">
         <div>
-          <strong>${target.name}</strong> (Lvl ${target.level || 1})
+          <strong>${target.name}</strong> (Lvl ${target.level || 1} · Kraft ${calcBattlePower(target)})
           ${targetHosp ? `<span class="badge">🏥 Krankenhaus (${getHospitalRemainingSec(target)}s)</span>` : ""}
           ${target.bounty ? `<span class="badge">🎯 ${target.bounty.toLocaleString("de-DE")} €</span>` : ""}
         </div>
@@ -285,18 +368,21 @@ export function renderCombatView({
           <button class="btn btn-danger btn-sm btn-attack" data-uid="${target.uid}" ${hosp || targetHosp || activeFight ? "disabled" : ""}>Kampf starten</button>
           ${targetHosp && canRevive ? `<button class="btn btn-primary btn-sm btn-revive" data-uid="${target.uid}">🚑 Revive (-25 Energy)</button>` : ""}
           <button class="btn btn-ghost btn-sm btn-spy" data-uid="${target.uid}">Spionieren (500 €)</button>
-          <button class="btn btn-ghost btn-sm btn-bounty" data-uid="${target.uid}">+1.000 € Kopfgeld</button>
+          <button class="btn btn-ghost btn-sm btn-bounty" data-uid="${target.uid}">+10.000 € Kopfgeld</button>
         </div>
       </div>
     `;
   }
-  if (others.length === 0) html += `<p class="subtitle">Noch keine anderen Spieler in der Lobby.</p>`;
+  if (others.length === 0) html += `<p class="subtitle">Noch keine anderen Spieler in der Lobby – nutze oben die NPC-Unterwelt-Bosse!</p>`;
   html += `</div></div>`;
 
   container.innerHTML = html;
 
   container.querySelectorAll(".btn-train").forEach((b) => b.addEventListener("click", () => onTrainStat(b.dataset.stat)));
   container.querySelectorAll(".btn-gym").forEach((b) => b.addEventListener("click", () => onUnlockGym(b.dataset.gym)));
+  container.querySelector("#btn-hire-trainer")?.addEventListener("click", () => onHireTrainer && onHireTrainer());
+  container.querySelectorAll(".btn-buy-happy").forEach((b) => b.addEventListener("click", () => onBuyUseHappy && onBuyUseHappy(b.dataset.id)));
+  container.querySelector("#btn-upgrade-primary")?.addEventListener("click", () => onUpgradeWeapon && onUpgradeWeapon());
   container.querySelectorAll(".btn-buy-ammo").forEach((b) => b.addEventListener("click", () => onBuyAmmo(b.dataset.id)));
   container.querySelectorAll(".btn-buy-mod").forEach((b) => b.addEventListener("click", () => onBuyMod(b.dataset.id)));
   container.querySelectorAll(".btn-buy-eq").forEach((b) => b.addEventListener("click", () => onBuyEquip(b.dataset.slot, b.dataset.id)));
@@ -305,6 +391,7 @@ export function renderCombatView({
   container.querySelectorAll(".btn-buy-drug").forEach((b) => b.addEventListener("click", () => onBuyDrug(b.dataset.id)));
   container.querySelectorAll(".btn-use-drug").forEach((b) => b.addEventListener("click", () => onUseDrug(b.dataset.id)));
   container.querySelectorAll(".btn-attack").forEach((b) => b.addEventListener("click", () => onStartFight(b.dataset.uid)));
+  container.querySelectorAll(".btn-fight-npc").forEach((b) => b.addEventListener("click", () => onFightNpcBoss && onFightNpcBoss(b.dataset.npc)));
   container.querySelectorAll(".btn-fight-move").forEach((b) => b.addEventListener("click", () => onFightMove(b.dataset.move)));
   container.querySelectorAll(".btn-finish-fight").forEach((b) => b.addEventListener("click", () => onFinishFight(b.dataset.outcome)));
   container.querySelectorAll(".btn-revive").forEach((b) => b.addEventListener("click", () => onRevivePlayer(b.dataset.uid)));

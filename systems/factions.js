@@ -9,22 +9,24 @@ export const GANG_COLORS = [
 ];
 
 export const HOUSING_TIERS = [
-  { id: "basement", name: "Keller-Zimmer", cost: 0, vaultCap: 5000, maxEnergy: 100, slots: 2 },
-  { id: "apartment", name: "Apartment", cost: 8000, vaultCap: 25000, maxEnergy: 110, slots: 3 },
-  { id: "loft", name: "City-Loft", cost: 22000, vaultCap: 75000, maxEnergy: 120, slots: 4 },
-  { id: "penthouse", name: "Penthouse", cost: 65000, vaultCap: 200000, maxEnergy: 130, slots: 5 },
-  { id: "villa", name: "Luxus-Villa", cost: 250000, vaultCap: 1000000, maxEnergy: 140, slots: 6 },
-  { id: "island", name: "Privatinsel", cost: 10000000, vaultCap: 50000000, maxEnergy: 150, slots: 8 }
+  { id: "basement", name: "Keller-Zimmer", cost: 0, vaultCap: 25000, maxEnergy: 100, slots: 2 },
+  { id: "apartment", name: "Apartment", cost: 15000, vaultCap: 150000, maxEnergy: 110, slots: 3 },
+  { id: "loft", name: "City-Loft", cost: 85000, vaultCap: 750000, maxEnergy: 120, slots: 4 },
+  { id: "penthouse", name: "Penthouse", cost: 450000, vaultCap: 3500000, maxEnergy: 130, slots: 5 },
+  { id: "villa", name: "Luxus-Villa", cost: 2500000, vaultCap: 20000000, maxEnergy: 140, slots: 6 },
+  { id: "island", name: "Privatinsel (Endgame)", cost: 50000000, vaultCap: 250000000, maxEnergy: 150, slots: 8 }
 ];
 
 export const HOUSE_ROOMS = [
-  { id: "vault", name: "🔒 Tresor-Raum", cost: 5000, desc: "Verdoppelt deine Vault-Kapazität" },
-  { id: "guard", name: "🛡️ Wach-Zentrale", cost: 4500, desc: "-30% Bargeld-Verlust bei PvP" },
-  { id: "doctor", name: "🏥 Privat-Klinik", cost: 6000, desc: "Gratis +25 HP Heilung pro Besuch" },
-  { id: "plantation", name: "🌿 Drogen-Plantage", cost: 3800, desc: "Züchtet Pflanzen für das Labor" },
-  { id: "druglab", name: "🧪 Drogen-Labor", cost: 7200, desc: "Craftet Pflanzen + Chemikalien zu Drogen" },
-  { id: "armory", name: "🔫 Waffen-Kammer", cost: 5500, desc: "+10% Kampfkraft durch Pflege" },
-  { id: "airstrip", name: "✈️ Privat-Landebahn", cost: 18000, desc: "Gratis Flüge & -35% Flugzeit" }
+  { id: "vault", name: "🔒 Tresor-Raum", cost: 25000, desc: "Verdoppelt deine Tresor-Kapazität" },
+  { id: "guard", name: "🛡️ Wach-Zentrale", cost: 45000, desc: "Blockt Haus-Einbrüche & -30% PvP-Verlust" },
+  { id: "alarm", name: "🚨 Alarmanlage & Hunde", cost: 18000, desc: "Warnt bei Einbruch & verletzt Angreifer" },
+  { id: "doctor", name: "🏥 Privat-Klinik", cost: 35000, desc: "Schnell-Heilung (+25 HP) im Haus" },
+  { id: "plantation", name: "🌿 Drogen-Plantage", cost: 20000, desc: "+2 Extra-Töpfe in der Plantage" },
+  { id: "irrigation", name: "💧 Auto-Bewässerung", cost: 65000, desc: "+25% Ertrag in der Plantage" },
+  { id: "druglab", name: "🧪 Drogen-Labor", cost: 40000, desc: "Schaltet High-End Drogen-Rezepte frei" },
+  { id: "armory", name: "🔫 Waffen-Kammer", cost: 30000, desc: "+10% Kampfkraft durch Pflege" },
+  { id: "airstrip", name: "✈️ Privat-Landebahn", cost: 250000, desc: "Gratis Flüge & -35% Flugzeit" }
 ];
 
 export const DRUG_RECIPES = [
@@ -36,10 +38,11 @@ export const DRUG_RECIPES = [
 ];
 
 export const COMPANIES = {
-  workshop: { id: "workshop", name: "Werkstatt", cost: 6000, baseIncome: 220, launder: 500 },
-  tech_startup: { id: "tech_startup", name: "Tech-Startup", cost: 18000, baseIncome: 650, launder: 1500 },
-  pharma_lab: { id: "pharma_lab", name: "Pharma-Labor", cost: 42000, baseIncome: 1500, launder: 3500 },
-  casino_club: { id: "casino_club", name: "Casino-Club", cost: 95000, baseIncome: 3400, launder: 8000 }
+  workshop: { id: "workshop", name: "Werkstatt", cost: 25000, baseIncome: 1200 },
+  tech_startup: { id: "tech_startup", name: "Tech-Startup", cost: 180000, baseIncome: 6800 },
+  pharma_lab: { id: "pharma_lab", name: "Pharma-Konzern", cost: 850000, baseIncome: 28000 },
+  casino_club: { id: "casino_club", name: "VIP Casino-Club", cost: 3500000, baseIncome: 110000 },
+  oil_empire: { id: "oil_empire", name: "Öl-Imperium", cost: 12000000, baseIncome: 380000 }
 };
 
 export function getHouseMaxEnergy(me) {
@@ -93,13 +96,24 @@ export function renderFactionsAndEmpireView({
       ${me.gangName
         ? `
           <div class="btn-row" style="margin-bottom:0.6rem;">
-            <button class="btn btn-primary btn-sm" id="btn-gang-donate">1.000 € in Gang-Kasse</button>
+            <button class="btn btn-primary btn-sm" id="btn-gang-donate">10.000 € in Gang-Kasse</button>
+            <button class="btn btn-primary btn-sm" id="btn-gang-donate-big">100.000 € in Gang-Kasse</button>
             <button class="btn btn-gold btn-sm" id="btn-gang-oc">🔫 Organized Crime (-10 Nerve)</button>
-            <button class="btn btn-ghost btn-sm" id="btn-gang-upg-energy" ${(me.gangUpgrades?.energy) ? "disabled" : ""}>+10 Max-Energy (3.000 €)</button>
-            <button class="btn btn-ghost btn-sm" id="btn-gang-upg-crime" ${(me.gangUpgrades?.crime) ? "disabled" : ""}>+10% Crime-Cash (4.000 €)</button>
+            <button class="btn btn-ghost btn-sm" id="btn-gang-upg-energy" ${(me.gangUpgrades?.energy) ? "disabled" : ""}>+10 Max-Energy (15.000 €)</button>
+            <button class="btn btn-ghost btn-sm" id="btn-gang-upg-crime" ${(me.gangUpgrades?.crime) ? "disabled" : ""}>+15% Crime-Beute (25.000 €)</button>
+            <button class="btn btn-ghost btn-sm" id="btn-gang-upg-combat" ${(me.gangUpgrades?.combat) ? "disabled" : ""}>+15% Clan-Kampf (40.000 €)</button>
             <button class="btn btn-danger btn-sm" id="btn-leave-gang">Verlassen</button>
           </div>
           <p class="subtitle">Gang-Kasse: <strong>${(me.gangBank || 0).toLocaleString("de-DE")} €</strong></p>
+          <div style="margin-top:0.65rem;padding:0.65rem;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08)">
+            <strong>📦 Clan-Inventar (Waffen, Rüstung &amp; Tools teilen):</strong>
+            <div class="btn-row" style="margin-top:6px">
+              <button class="btn btn-ghost btn-sm btn-clan-item-dep" data-item="lockpick">+1 Dietrich einlagern</button>
+              <button class="btn btn-ghost btn-sm btn-clan-item-dep" data-item="hackKit">+1 Hack-Kit einlagern</button>
+              <button class="btn btn-ghost btn-sm btn-clan-item-wd" data-item="lockpick">1 Dietrich nehmen (${me.gangVaultItems?.lockpick || 0}×)</button>
+              <button class="btn btn-ghost btn-sm btn-clan-item-wd" data-item="hackKit">1 Hack-Kit nehmen (${me.gangVaultItems?.hackKit || 0}×)</button>
+            </div>
+          </div>
         `
         : `
           <div class="btn-row" style="margin-top:0.5rem;">
@@ -223,10 +237,14 @@ export function renderFactionsAndEmpireView({
     if (name) onCreateGang(name, color);
   });
   container.querySelector("#btn-leave-gang")?.addEventListener("click", () => onLeaveGang());
-  container.querySelector("#btn-gang-donate")?.addEventListener("click", () => onGangDonate(1000));
+  container.querySelector("#btn-gang-donate")?.addEventListener("click", () => onGangDonate(10000));
+  container.querySelector("#btn-gang-donate-big")?.addEventListener("click", () => onGangDonate(100000));
   container.querySelector("#btn-gang-oc")?.addEventListener("click", () => onStartOrganizedCrime());
-  container.querySelector("#btn-gang-upg-energy")?.addEventListener("click", () => onBuyGangUpgrade("energy", 3000));
-  container.querySelector("#btn-gang-upg-crime")?.addEventListener("click", () => onBuyGangUpgrade("crime", 4000));
+  container.querySelector("#btn-gang-upg-energy")?.addEventListener("click", () => onBuyGangUpgrade("energy", 15000));
+  container.querySelector("#btn-gang-upg-crime")?.addEventListener("click", () => onBuyGangUpgrade("crime", 25000));
+  container.querySelector("#btn-gang-upg-combat")?.addEventListener("click", () => onBuyGangUpgrade("combat", 40000));
+  container.querySelectorAll(".btn-clan-item-dep").forEach((b) => b.addEventListener("click", () => onGangDonate(0, b.dataset.item, 1)));
+  container.querySelectorAll(".btn-clan-item-wd").forEach((b) => b.addEventListener("click", () => onGangDonate(0, b.dataset.item, -1)));
   container.querySelectorAll(".btn-join-gang").forEach((b) => b.addEventListener("click", () => onJoinGang(b.dataset.name, b.dataset.color)));
   container.querySelector("#btn-vault-dep")?.addEventListener("click", () => onVaultTransfer(1000));
   container.querySelector("#btn-vault-wd")?.addEventListener("click", () => onVaultTransfer(-1000));

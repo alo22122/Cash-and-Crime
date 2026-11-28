@@ -52,14 +52,14 @@ export const MAP_DISTRICTS = [
   {
     id: "speedway",
     code: "TT-05",
-    name: "Speedway-Oval",
-    target: "racing",
+    name: "Mega-Tresor-Ring",
+    target: "mega_heists",
     pinColor: "#a855f7",
     pinX: 626,
     pinY: 62,
     poly: "536,12 706,12 674,116 518,104",
-    perk: "+10% Renn-Prämien",
-    tax: 180
+    perk: "+15% Mega-Heist Beute",
+    tax: 220
   },
   {
     id: "east_docks",

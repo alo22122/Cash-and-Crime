@@ -1,14 +1,24 @@
 // Gedeckeltes Voll-Casino (Würfel, Roulette, Blackjack, Slots, Quick-Crash & Russian Roulette)
-export const DEFAULT_CASINO_MAX_BET = 2500;
+export const DEFAULT_CASINO_MAX_BET = 1000000;
 
 export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BET, onPlayCasino }) {
   container.innerHTML = `
+    <div class="how-to-box">
+      <strong>ℹ️ High-Roller Casino (bis ${(maxBet).toLocaleString("de-DE")} € Einsatz):</strong>
+      <span>Wähle deinen Einsatz und spiele Würfel, Roulette, Blackjack, Slots, Crash oder Russian Roulette (Vorsicht: bei Russian Roulette droht das Krankenhaus!).</span>
+    </div>
     <div class="card">
       <h4>🎰 Untergrund-Casino (Max-Einsatz: ${maxBet.toLocaleString("de-DE")} €)</h4>
       <div class="two-col" style="margin-bottom:0.75rem;">
         <div class="form-group">
           <label for="casino-bet">Einsatz (€)</label>
-          <input id="casino-bet" type="number" min="10" max="${maxBet}" value="100" />
+          <input id="casino-bet" type="number" min="10" max="${maxBet}" value="500" />
+          <div class="btn-row" style="margin-top:6px">
+            <button type="button" class="btn btn-ghost btn-sm btn-casino-quick" data-amt="1000">1.000 €</button>
+            <button type="button" class="btn btn-ghost btn-sm btn-casino-quick" data-amt="25000">25.000 €</button>
+            <button type="button" class="btn btn-ghost btn-sm btn-casino-quick" data-amt="250000">250.000 €</button>
+            <button type="button" class="btn btn-ghost btn-sm btn-casino-quick" data-amt="1000000">1.000.000 €</button>
+          </div>
         </div>
       </div>
       <div class="btn-row">
@@ -22,6 +32,13 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
       <div id="casino-result" class="subtitle" style="margin-top:0.75rem;">Wähle ein Spiel und setze deinen Einsatz.</div>
     </div>
   `;
+
+  container.querySelectorAll(".btn-casino-quick").forEach((b) => {
+    b.addEventListener("click", () => {
+      const inp = container.querySelector("#casino-bet");
+      if (inp) inp.value = Math.min(maxBet, Number(b.dataset.amt));
+    });
+  });
 
   container.querySelectorAll(".btn-casino").forEach((b) => {
     b.addEventListener("click", () => {

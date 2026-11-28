@@ -13,7 +13,7 @@ import {
   getUid
 } from "./firebase-service.js";
 import { startHackMinigame, startSafeMinigame, runCrashRound } from "./minigames.js";
-import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=22";
+import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=23";
 import { CITY_STOCKS } from "./data/catalog.js";
 import { getHouseMaxEnergy } from "./systems/factions.js";
 import { getMaxNerve } from "./systems/crimes.js";
@@ -574,7 +574,10 @@ function renderAll() {
   document.getElementById("hud-role-tag").textContent = ROLES[me.role]?.label || me.role;
   document.getElementById("hud-cash").textContent = fmt(me.cash || 0);
   document.getElementById("hud-bank").textContent = fmt(me.bank || 0);
-  document.getElementById("hud-dirty").textContent = fmt(me.dirtyCash || 0);
+  const dirtyEl = document.getElementById("hud-dirty");
+  if (dirtyEl) dirtyEl.textContent = fmt(me.dirtyCash || 0);
+  const happyEl = document.getElementById("hud-happy");
+  if (happyEl) happyEl.textContent = Math.round(me.happy ?? 150).toLocaleString("de-DE");
   document.getElementById("hud-heat").textContent = `${me.heat || 0}%`;
   document.getElementById("hud-sec").textContent = `Lv. ${me.security || 1}`;
   document.getElementById("launder-fee-label").textContent = me.role === "financier" ? "5% (Finanz-Bonus)" : "18%";

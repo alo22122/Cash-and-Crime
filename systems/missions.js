@@ -1,10 +1,13 @@
 // Tägliche Duke-Missionen (Mission Credits), Meilensteine, Merits & Mission-Credit-Shop
 
 export const MISSIONS = [
-  { id: "m_crimes_10", name: "Erste Schritte", desc: "Begehe 10 Verbrechen", target: 10, field: "crimesDone", rewardCash: 1500, rewardXp: 80 },
-  { id: "m_crimes_50", name: "Berufskrimineller", desc: "Begehe 50 Verbrechen", target: 50, field: "crimesDone", rewardCash: 8000, rewardXp: 350 },
-  { id: "m_pvp_5", name: "Straßenschläger", desc: "Gewinne 5 PvP-Kämpfe", target: 5, field: "pvpWins", rewardCash: 5000, rewardXp: 250 },
-  { id: "m_net_50k", name: "Aufsteiger", desc: "Erreiche Level 5", target: 5, field: "level", rewardCash: 15000, rewardXp: 500 }
+  { id: "m_crimes_10", name: "Erste Schritte", desc: "Begehe 10 Verbrechen", target: 10, field: "crimesDone", rewardCash: 5000, rewardXp: 80 },
+  { id: "m_crimes_50", name: "Berufskrimineller", desc: "Begehe 50 Verbrechen", target: 50, field: "crimesDone", rewardCash: 35000, rewardXp: 350 },
+  { id: "m_pvp_5", name: "Straßenschläger", desc: "Gewinne 5 Kämpfe", target: 5, field: "pvpWins", rewardCash: 25000, rewardXp: 250 },
+  { id: "m_net_50k", name: "Aufsteiger", desc: "Erreiche Level 5", target: 5, field: "level", rewardCash: 75000, rewardXp: 500 },
+  { id: "m_1m_rich", name: "💰 Millionär (Reich)", desc: "Besitze 1.000.000 € Bargeld", target: 1000000, field: "cash", rewardCash: 250000, rewardXp: 1500 },
+  { id: "m_10m_mega", name: "💎 Mega-Reich (10M)", desc: "Besitze 10.000.000 € Bargeld", target: 10000000, field: "cash", rewardCash: 2000000, rewardXp: 5000 },
+  { id: "m_100m_end", name: "👑 End-Level Imperator (100M)", desc: "Besitze 100.000.000 € Bargeld", target: 100000000, field: "cash", rewardCash: 10000000, rewardXp: 20000 }
 ];
 
 export const DUKE_DAILY_CONTRACTS = [
