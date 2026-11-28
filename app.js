@@ -13,7 +13,7 @@ import {
   getUid
 } from "./firebase-service.js";
 import { startHackMinigame, startSafeMinigame, runCrashRound } from "./minigames.js";
-import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=21";
+import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=22";
 import { CITY_STOCKS } from "./data/catalog.js";
 import { getHouseMaxEnergy } from "./systems/factions.js";
 import { getMaxNerve } from "./systems/crimes.js";

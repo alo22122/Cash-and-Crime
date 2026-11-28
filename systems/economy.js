@@ -59,14 +59,15 @@ export function canAffordRecipe(me, recipe) {
   return true;
 }
 
-export function consumeRecipe(me, recipe) {
+export function consumeRecipe(me, recipe, times = 1) {
   const resources = { ...(me.resources || {}) };
   const intermediates = { ...(me.intermediates || {}) };
   for (const [mat, qty] of Object.entries(recipe || {})) {
+    const total = qty * times;
     if (RESOURCES[mat]) {
-      resources[mat] = Math.max(0, (resources[mat] || 0) - qty);
+      resources[mat] = Math.max(0, (resources[mat] || 0) - total);
     } else if (INTERMEDIATES[mat]) {
-      intermediates[mat] = Math.max(0, (intermediates[mat] || 0) - qty);
+      intermediates[mat] = Math.max(0, (intermediates[mat] || 0) - total);
     }
   }
   return { resources, intermediates };
@@ -104,12 +105,20 @@ export function renderEconomyView({
   const showDealer = section === "all" || section === "dealer";
   let html = "";
 
-  // 1. Aktiv Rohstoffe sammeln (-5 Energy + Skill-Check)
+  // 1. Aktiv Rohstoffe sammeln (-5 Energy normal / -12 Energy Große Expedition)
   if (showResources) {
-  html += `<div class="card"><h4>⛏️ Rohstoffe aktiv sammeln (Sammeln-Skill: Lvl ${gatherLvl} · -5 Energy + Skill-Check)</h4><div class="btn-row">`;
+  html += `<div class="card"><h4>⛏️ Rohstoffe aktiv sammeln (Sammeln-Skill: Lvl ${gatherLvl} · +1 Bonus alle 2 Lvl)</h4><div class="crime-grid" style="margin:8px 0">`;
   for (const spot of GATHER_SPOTS) {
     const dropNames = spot.drops.map((d) => RESOURCES[d].name).join(", ");
-    html += `<button class="btn btn-primary btn-sm btn-gather" data-spot="${spot.id}">${spot.name} (${dropNames})</button>`;
+    html += `
+      <div class="crime-item">
+        <div class="crime-top"><strong>${spot.name}</strong><span class="badge">${dropNames}</span></div>
+        <div class="btn-row" style="margin-top:6px">
+          <button class="btn btn-primary btn-sm btn-gather" data-spot="${spot.id}">⛏️ Sammeln (-5 En · 4–8×)</button>
+          <button class="btn btn-gold btn-sm btn-gather-big" data-spot="${spot.id}">⚡ Expedition (-12 En · Alle Drops)</button>
+        </div>
+      </div>
+    `;
   }
   html += `</div><div class="resource-chips">`;
   for (const r of Object.values(RESOURCES)) {
@@ -255,7 +264,8 @@ export function renderEconomyView({
 
   container.innerHTML = html;
 
-  container.querySelectorAll(".btn-gather").forEach((b) => b.addEventListener("click", () => onGather(b.dataset.spot)));
+  container.querySelectorAll(".btn-gather").forEach((b) => b.addEventListener("click", () => onGather(b.dataset.spot, false)));
+  container.querySelectorAll(".btn-gather-big").forEach((b) => b.addEventListener("click", () => onGather(b.dataset.spot, true)));
   container.querySelectorAll(".btn-buy-supplier").forEach((b) => b.addEventListener("click", () => onBuySupplier(b.dataset.id)));
   container.querySelectorAll(".btn-craft-inter").forEach((b) => b.addEventListener("click", () => onCraftIntermediate(b.dataset.id)));
   container.querySelectorAll(".btn-craft-tool").forEach((b) => b.addEventListener("click", () => onCraftTool(b.dataset.id)));
@@ -268,10 +278,19 @@ export function renderEconomyView({
   container.querySelectorAll(".btn-melt-loot").forEach((b) => b.addEventListener("click", () => onMeltLoot(b.dataset.id)));
 }
 
-export function resolveGather(spotId) {
+export function resolveGather(spotId, gatherLvl = 1, isBig = false) {
   const spot = GATHER_SPOTS.find((s) => s.id === spotId);
   if (!spot) return null;
+  const skillBonus = Math.floor((gatherLvl - 1) / 2);
+  if (isBig) {
+    const items = spot.drops.map((dropId) => ({
+      dropId,
+      qty: 4 + Math.floor(Math.random() * 4) + skillBonus,
+      name: RESOURCES[dropId].name
+    }));
+    return { items };
+  }
   const dropId = spot.drops[Math.floor(Math.random() * spot.drops.length)];
-  const qty = 1 + Math.floor(Math.random() * 3);
-  return { dropId, qty, name: RESOURCES[dropId].name };
+  const qty = 4 + Math.floor(Math.random() * 5) + skillBonus;
+  return { dropId, qty, name: RESOURCES[dropId].name, items: [{ dropId, qty, name: RESOURCES[dropId].name }] };
 }

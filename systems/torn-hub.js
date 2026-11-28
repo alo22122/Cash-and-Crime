@@ -1,8 +1,8 @@
 // Zentraler Hub für alle 16 Torn-Imperium-Systeme
 import { updatePlayer, addEvent, resetDemoState, createMarketListing } from "../firebase-service.js";
-import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, AMMO_TYPES, WEAPON_MODS, WEAPON_RARITIES, MEDS, DRUGS, COUNTRIES } from "../data/catalog.js?v=20";
+import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, AMMO_TYPES, WEAPON_MODS, WEAPON_RARITIES, MEDS, DRUGS, COUNTRIES } from "../data/catalog.js?v=22";
 import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp, getCrimeMinigameMode, isJailed, getJailRemainingSec } from "./crimes.js";
-import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=20";
+import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=22";
 import { renderCombatView, GYMS, DRUG_COOLDOWN_MS, calcBattlePower, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js";
 import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js";
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
@@ -14,14 +14,14 @@ import { renderSocialView } from "./social.js";
 import { renderAdminView } from "./admin.js";
 import { openSkillChallenge } from "./skill-challenge.js";
 import { renderTutorialBanner } from "./tutorial.js";
-import { renderCityMapView, conquerDistrictForGang, sabotageDistrict, forceTakeoverDistrict, fortifyDistrict, getTerritoryOwner, getGangOwnedDistricts, respawnMapLootSpot, MAP_DISTRICTS, resetAllTerritories } from "./city-map.js?v=21";
+import { renderCityMapView, conquerDistrictForGang, sabotageDistrict, forceTakeoverDistrict, fortifyDistrict, getTerritoryOwner, getGangOwnedDistricts, respawnMapLootSpot, MAP_DISTRICTS, resetAllTerritories } from "./city-map.js?v=22";
 import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
 import { renderExtrasView } from "./extras.js";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
-import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js";
+import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=22";
 import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
-import { renderCraftingTableView } from "./crafting.js?v=20";
-import { renderPlantationView, PLANT_STRAINS, getPotProgress, getQualityLabel, getWaterCooldownSec, MAX_WATER_PER_POT, stopPlantationTimer } from "./plantation.js?v=20";
+import { renderCraftingTableView } from "./crafting.js?v=22";
+import { renderPlantationView, PLANT_STRAINS, getPotProgress, getQualityLabel, getWaterCooldownSec, MAX_WATER_PER_POT, stopPlantationTimer } from "./plantation.js?v=22";
 
 let activeSub = "map";
 let casinoMaxBet = DEFAULT_CASINO_MAX_BET;
@@ -156,6 +156,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
       loot: me.loot,
       stats: me.stats,
       loadout: me.loadout,
+      ownedGear: me.ownedGear,
       meds: me.meds,
       drugs: me.drugs,
       job: me.job,
@@ -662,6 +663,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
     renderNpcShopAndInventoryView({
       container,
       me,
+      section: activeSub === "shop" ? "shop" : "inventory",
       onBuyBooster: async (id) => {
         const b = BOOSTERS[id];
         if (!b) return;
@@ -707,16 +709,93 @@ export function renderTornHub({ getState, showToast, force = false }) {
       onBuyBasicGear: async (slot, id) => {
         const g = NPC_BASIC_GEAR.find((x) => x.slot === slot && x.id === id);
         if (!g) return;
+        const ownedList = [...new Set([...(me.ownedGear?.[slot] || []), ...(me.loadout?.[slot] ? [me.loadout[slot]] : [])])];
+        if (ownedList.includes(id)) {
+          const loadout = { ...(me.loadout || {}), [slot]: id };
+          playSound("click");
+          await updatePlayer(me.uid, { loadout });
+          showToast(`${g.name} ausgerüstet!`, "ok");
+          return;
+        }
         const spent = spendMoney(me, g.cost);
         if (!spent) return showToast("Nicht genug Geld!", "err");
         const loadout = { ...(me.loadout || {}), [slot]: id };
+        const ownedGear = { ...(me.ownedGear || {}), [slot]: [...new Set([...ownedList, id])] };
         playSound("coin");
-        await updatePlayer(me.uid, { ...spent, loadout });
+        await updatePlayer(me.uid, { ...spent, loadout, ownedGear });
         showToast(`${g.name} gekauft & ausgerüstet!`, "ok");
+      },
+      onBuyShopMed: async (id) => {
+        const m = MEDS[id];
+        if (!m) return;
+        const spent = spendMoney(me, m.cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        const meds = { ...(me.meds || {}), [id]: (me.meds?.[id] || 0) + 1 };
+        playSound("coin");
+        await updatePlayer(me.uid, { ...spent, meds });
+        showToast(`${m.name} gekauft!`, "ok");
+      },
+      onBuyShopTool: async (id) => {
+        const t = NPC_STARTER_TOOLS.find((x) => x.id === id);
+        if (!t) return;
+        const spent = spendMoney(me, t.cost);
+        if (!spent) return showToast("Nicht genug Geld!", "err");
+        const inventory = { ...(me.inventory || {}), [id]: (me.inventory?.[id] || 0) + 1 };
+        playSound("coin");
+        await updatePlayer(me.uid, { ...spent, inventory });
+        showToast(`${t.name} gekauft!`, "ok");
+      },
+      onEquipGear: async (slot, id) => {
+        const loadout = { ...(me.loadout || {}), [slot]: id };
+        playSound("click");
+        await updatePlayer(me.uid, { loadout });
+        showToast("Ausrüstung angelegt!", "ok");
+      },
+      onUnequipGear: async (slot) => {
+        const prev = me.loadout?.[slot];
+        const ownedList = [...new Set([...(me.ownedGear?.[slot] || []), ...(prev ? [prev] : [])])];
+        const ownedGear = { ...(me.ownedGear || {}), [slot]: ownedList };
+        const loadout = { ...(me.loadout || {}), [slot]: null };
+        playSound("click");
+        await updatePlayer(me.uid, { loadout, ownedGear });
+        showToast("Item in den Ausrüstungs-Schrank abgelegt.", "ok");
+      },
+      onUseMed: async (id) => {
+        const m = MEDS[id];
+        if (!m || (me.meds?.[id] || 0) < 1) return;
+        const meds = { ...(me.meds || {}), [id]: me.meds[id] - 1 };
+        const hp = Math.min(100, (me.hp ?? 100) + m.heal);
+        const addiction = Math.max(0, (me.addiction || 0) - (m.addictionReduce || 0));
+        playSound("coin");
+        await updatePlayer(me.uid, { meds, hp, addiction, hospitalUntil: 0 });
+        showToast(`${m.name} benutzt! HP: ${hp}/100`, "ok");
+      },
+      onUseDrug: async (id) => {
+        const d = DRUGS[id];
+        if (!d || (me.drugs?.[id] || 0) < 1) return;
+        if (me.drugCooldownUntil && me.drugCooldownUntil > Date.now()) {
+          return showToast("Drogen-Cooldown noch aktiv!", "err");
+        }
+        const drugs = { ...(me.drugs || {}), [id]: me.drugs[id] - 1 };
+        if (Math.random() < d.odChance) {
+          playSound("siren");
+          await updatePlayer(me.uid, { drugs, hp: 10, energy: 0, hospitalUntil: Date.now() + 180000, drugCooldownUntil: Date.now() + DRUG_COOLDOWN_MS });
+          return showToast(`Überdosis! Energy auf 0 & 180s Krankenhaus.`, "err");
+        }
+        const patch = { drugs, addiction: Math.min(100, (me.addiction || 0) + d.addiction), drugCooldownUntil: Date.now() + DRUG_COOLDOWN_MS };
+        if (id === "xanax") {
+          patch.energy = (me.energy ?? 100) + 250;
+          showToast(`Xanax genommen! +250 Energy!`, "ok");
+        } else {
+          const stats = { str: 10, def: 10, spd: 10, dex: 10, ...(me.stats || {}) };
+          stats.str = Number((stats.str + 3 * d.gymBoost).toFixed(1));
+          patch.stats = stats;
+          showToast(`${d.name} genommen! +Strength Boost`, "ok");
+        }
+        playSound("win");
+        await updatePlayer(me.uid, patch);
       }
     });
-    if (activeSub === "shop") filterCardsByHeading(container, ["NPC-Kiosk", "NPC-Basic-Arsenal"]);
-    if (activeSub === "inventory") filterCardsByHeading(container, ["Stadt-Inventar"]);
   } else if (activeSub === "crimes") {
     renderCrimesView({
       container,
@@ -850,29 +929,36 @@ export function renderTornHub({ getState, showToast, force = false }) {
       container,
       me,
       showToast,
-      onCraftRecipe: async (rec) => {
+      onCraftRecipe: async (rec, times = 1) => {
+        const energyCost = 3 * times;
         const curEn = me.energy ?? 100;
-        if (curEn < 3) return showToast("3 Energy zum Craften benötigt!", "err");
-        if (!canAffordRecipe(me, rec.recipe)) return showToast("Nicht genug Materialien!", "err");
-        const consumed = consumeRecipe(me, rec.recipe);
-        const sk = addSkillXp(me, "crafting", 30);
-        const patch = { ...consumed, energy: curEn - 3, rpgSkills: sk.rpgSkills };
+        if (curEn < energyCost) return showToast(`${energyCost} Energy zum Craften benötigt!`, "err");
+        for (const [mat, qty] of Object.entries(rec.recipe || {})) {
+          const have = (me.resources?.[mat] || 0) + (me.intermediates?.[mat] || 0);
+          if (have < qty * times) return showToast("Nicht genug Materialien!", "err");
+        }
+        const consumed = consumeRecipe(me, rec.recipe, times);
+        const sk = addSkillXp(me, "crafting", 30 * times);
+        const patch = { ...consumed, energy: curEn - energyCost, rpgSkills: sk.rpgSkills };
         if (rec.resultType === "intermediate") {
-          patch.intermediates = { ...(consumed.intermediates || {}), [rec.targetId]: (consumed.intermediates?.[rec.targetId] || 0) + (rec.qty || 1) };
+          patch.intermediates = { ...(consumed.intermediates || {}), [rec.targetId]: (consumed.intermediates?.[rec.targetId] || 0) + (rec.qty || 1) * times };
         } else if (rec.resultType === "tool") {
-          patch.inventory = { ...(me.inventory || {}), [rec.targetId]: (me.inventory?.[rec.targetId] || 0) + (rec.qty || 1) };
+          patch.inventory = { ...(me.inventory || {}), [rec.targetId]: (me.inventory?.[rec.targetId] || 0) + (rec.qty || 1) * times };
         } else if (rec.resultType === "drug") {
-          patch.drugs = { ...(me.drugs || {}), [rec.targetId]: (me.drugs?.[rec.targetId] || 0) + (rec.qty || 1) };
+          patch.drugs = { ...(me.drugs || {}), [rec.targetId]: (me.drugs?.[rec.targetId] || 0) + (rec.qty || 1) * times };
         } else if (rec.resultType === "material_craft" && rec.craftDef) {
           const mc = rec.craftDef;
-          if (mc.type === "ammo") patch.ammo = { ...(me.ammo || {}), [mc.targetId]: (me.ammo?.[mc.targetId] || 0) + mc.qty };
-          else if (mc.type === "med") patch.meds = { ...(me.meds || {}), [mc.targetId]: (me.meds?.[mc.targetId] || 0) + mc.qty };
-          else if (mc.type === "equip") patch.loadout = { ...(me.loadout || {}), [mc.slot]: mc.targetId };
-          else if (mc.type === "rig") patch.miningRigs = { ...(me.miningRigs || {}), [mc.targetId]: (me.miningRigs?.[mc.targetId] || 0) + mc.qty };
+          if (mc.type === "ammo") patch.ammo = { ...(me.ammo || {}), [mc.targetId]: (me.ammo?.[mc.targetId] || 0) + mc.qty * times };
+          else if (mc.type === "med") patch.meds = { ...(me.meds || {}), [mc.targetId]: (me.meds?.[mc.targetId] || 0) + mc.qty * times };
+          else if (mc.type === "equip") {
+            const ownedList = [...new Set([...(me.ownedGear?.[mc.slot] || []), ...(me.loadout?.[mc.slot] ? [me.loadout[mc.slot]] : []), mc.targetId])];
+            patch.ownedGear = { ...(me.ownedGear || {}), [mc.slot]: ownedList };
+            patch.loadout = { ...(me.loadout || {}), [mc.slot]: mc.targetId };
+          } else if (mc.type === "rig") patch.miningRigs = { ...(me.miningRigs || {}), [mc.targetId]: (me.miningRigs?.[mc.targetId] || 0) + mc.qty * times };
         }
         playSound("win");
         await updatePlayer(me.uid, patch);
-        showToast(`🔨 ${rec.name} gecraftet! (-3 Energy, +30 Crafting-XP)`, "ok");
+        showToast(`🔨 ${times}× ${rec.name} gecraftet! (-${energyCost} Energy, +${30 * times} Crafting-XP)`, "ok");
         renderTornHub({ getState, showToast, force: true });
       }
     });
@@ -948,26 +1034,33 @@ export function renderTornHub({ getState, showToast, force = false }) {
       container,
       me,
       section: activeSub === "resources" ? "resources" : activeSub === "dealer" ? "dealer" : "all",
-      onGather: async (spotId) => {
+      onGather: async (spotId, isBig = false) => {
+        const enCost = isBig ? 12 : 5;
         const curEn = me.energy ?? 100;
-        if (curEn < 5) return showToast("Nicht genug Energy (5 benötigt)!", "err");
+        if (curEn < enCost) return showToast(`Nicht genug Energy (${enCost} benötigt)!`, "err");
+        const gatherLvl = getSkillLevel(me, "gathering");
         openSkillChallenge({
-          title: "Rohstoffe abbauen (-5 Energy)",
-          difficulty: 1,
+          title: isBig ? "⚡ Große Rohstoff-Expedition (-12 Energy)" : "⛏️ Rohstoffe abbauen (-5 Energy)",
+          difficulty: isBig ? 2 : 1,
           onSuccess: async () => {
-            const drop = resolveGather(spotId);
+            const drop = resolveGather(spotId, gatherLvl, isBig);
             if (!drop) return;
             const resources = { ...(me.resources || {}) };
-            resources[drop.dropId] = (resources[drop.dropId] || 0) + drop.qty;
-            const sk = addSkillXp(me, "gathering", 25);
+            const summary = [];
+            for (const item of drop.items) {
+              resources[item.dropId] = (resources[item.dropId] || 0) + item.qty;
+              summary.push(`+${item.qty} ${item.name}`);
+            }
+            const xpGain = isBig ? 55 : 25;
+            const sk = addSkillXp(me, "gathering", xpGain);
             playSound("coin");
-            await updatePlayer(me.uid, { energy: curEn - 5, resources, rpgSkills: sk.rpgSkills });
-            showToast(`+${drop.qty} ${drop.name} gesammelt! (+25 Sammeln-XP${sk.leveledUp ? ` · 🎉 Sammeln Lvl ${sk.newLevel}!` : ""})`, "ok");
+            await updatePlayer(me.uid, { energy: curEn - enCost, resources, rpgSkills: sk.rpgSkills });
+            showToast(`${summary.join(", ")} gesammelt! (+${xpGain} Sammeln-XP${sk.leveledUp ? ` · 🎉 Lvl ${sk.newLevel}!` : ""})`, "ok");
           },
           onFail: async () => {
             playSound("fail");
-            await updatePlayer(me.uid, { energy: curEn - 5 });
-            showToast("Abbau verfehlt! -5 Energy, keine Rohstoffe.", "err");
+            await updatePlayer(me.uid, { energy: curEn - enCost });
+            showToast(`Abbau verfehlt! -${enCost} Energy, keine Rohstoffe.`, "err");
           }
         });
       },
