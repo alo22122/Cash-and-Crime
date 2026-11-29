@@ -1240,3 +1240,64 @@ setInterval(() => {
   const me = getMe();
   if (me) renderStocks(me);
 }, 45000);
+
+function formatDurationMs(ms) {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  if (h > 0) return `${h}h ${m}m ${s}s`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+let regenPopupTimer = null;
+function showRegenTimerPopup(type) {
+  document.getElementById("regen-timer-popup")?.remove();
+  if (regenPopupTimer) { clearInterval(regenPopupTimer); regenPopupTimer = null; }
+
+  const pop = document.createElement("div");
+  pop.id = "regen-timer-popup";
+  pop.className = "skill-modal-overlay";
+  pop.innerHTML = `<div class="skill-modal" style="max-width:380px"><div id="regen-pop-body"></div><div class="btn-row" style="justify-content:center;margin-top:12px"><button class="btn btn-primary btn-sm" id="regen-pop-close">Schließen</button></div></div>`;
+  document.body.appendChild(pop);
+
+  const updateBody = () => {
+    const me = getMe();
+    const body = document.getElementById("regen-pop-body");
+    if (!me || !body) return;
+    const isEn = type === "energy";
+    const maxVal = isEn ? getHouseMaxEnergy(me) : getMaxNerve(me);
+    const curVal = isEn ? (me.energy ?? 100) : (me.nerve ?? 30);
+    const perTick = isEn ? 5 : 2;
+    const now = Date.now();
+    const last = me.lastRegenAt || now;
+    const elapsed = Math.max(0, now - last);
+    const nextTickMs = 120000 - (elapsed % 120000);
+    const missing = Math.max(0, maxVal - curVal);
+    const ticksNeeded = Math.ceil(missing / perTick);
+    const fullMs = missing <= 0 ? 0 : nextTickMs + Math.max(0, ticksNeeded - 1) * 120000;
+    const fullTimeStr = new Date(now + fullMs).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+    body.innerHTML = `
+      <h3 style="margin-top:0">${isEn ? "⚡ Energy-Regeneration" : "🔥 Nerve-Regeneration"}</h3>
+      <p class="subtitle">Aktuell: <strong class="mono">${curVal} / ${maxVal}</strong> (+${perTick} alle 2 Min.)</p>
+      <div class="how-to-box" style="margin:10px 0">
+        <div>⏱️ <strong>Nächster Tick (+${perTick}):</strong> <span class="mono">${missing <= 0 ? "Bereits voll!" : `in ${formatDurationMs(nextTickMs)}`}</span></div>
+        <div style="margin-top:6px">🔋 <strong>Komplett voll (${maxVal}/${maxVal}):</strong> <span class="mono">${missing <= 0 ? "✅ Voll!" : `in ${formatDurationMs(fullMs)} (um ${fullTimeStr})`}</span></div>
+      </div>
+    `;
+  };
+
+  updateBody();
+  regenPopupTimer = setInterval(updateBody, 1000);
+  const close = () => {
+    if (regenPopupTimer) { clearInterval(regenPopupTimer); regenPopupTimer = null; }
+    pop.remove();
+  };
+  pop.querySelector("#regen-pop-close")?.addEventListener("click", close);
+  pop.addEventListener("click", (e) => { if (e.target === pop) close(); });
+}
+
+document.getElementById("pill-energy")?.addEventListener("click", () => showRegenTimerPopup("energy"));
+document.getElementById("pill-nerve")?.addEventListener("click", () => showRegenTimerPopup("nerve"));

@@ -110,12 +110,12 @@
           <span class="stat-label">Security</span>
           <span id="hud-sec" class="stat-val mono">Lv. 1</span>
         </div>
-        <div class="stat-pill stat-bar-pill">
-          <span class="stat-label">Energy <strong id="hud-energy" class="mono">100/100</strong></span>
+        <div class="stat-pill stat-bar-pill" id="pill-energy" style="cursor:pointer" title="Klicken für Energy-Timer">
+          <span class="stat-label">Energy <strong id="hud-energy" class="mono">100/100</strong> ⓘ</span>
           <div class="hud-bar"><div id="bar-energy" class="hud-bar-fill bar-energy" style="width:100%"></div></div>
         </div>
-        <div class="stat-pill stat-bar-pill">
-          <span class="stat-label">Nerve <strong id="hud-nerve" class="mono">30/30</strong></span>
+        <div class="stat-pill stat-bar-pill" id="pill-nerve" style="cursor:pointer" title="Klicken für Nerve-Timer">
+          <span class="stat-label">Nerve <strong id="hud-nerve" class="mono">30/30</strong> ⓘ</span>
           <div class="hud-bar"><div id="bar-nerve" class="hud-bar-fill bar-nerve" style="width:100%"></div></div>
         </div>
         <div class="stat-pill stat-bar-pill">
@@ -478,6 +478,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=36"></script>
+  <script type="module" src="./app.js?v=37"></script>
 </body>
 </html>
