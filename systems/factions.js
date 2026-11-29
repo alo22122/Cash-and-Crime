@@ -243,6 +243,39 @@ export function renderFactionsAndEmpireView({
           <button class="btn btn-gold btn-sm" id="btn-hire-classmate">Mitschüler anwerben (1.000 €)</button>
         </div>
       ` : ""}
+
+      <div style="margin-top:1rem;padding-top:0.75rem;border-top:1px solid rgba(255,255,255,0.08)">
+        <h4>📋 Spieler-Firmen-Jobbörse &amp; Produktion</h4>
+        <p class="subtitle">Firmenbesitzer zahlen Gehalt pro Schicht — Mitarbeiter produzieren Waren direkt fürs Lager des Chefs!</p>
+        ${Object.values(me.companies || {}).some((v) => v > 0) ? `
+          <div class="btn-row" style="margin:0.5rem 0;">
+            <select id="comp-job-prod">
+              <option value="steelPlates">Stahlplatten (2×/Schicht)</option>
+              <option value="microchips">Mikrochips (2×/Schicht)</option>
+              <option value="standard">Standard-Munition (5×/Schicht)</option>
+              <option value="bandage">Bandagen (3×/Schicht)</option>
+            </select>
+            <input id="comp-job-salary" type="number" min="150" step="50" value="600" style="width:110px" placeholder="Gehalt €" />
+            <button class="btn btn-primary btn-sm" id="btn-post-comp-job">Stelle ausschreiben</button>
+          </div>
+        ` : ""}
+        <div class="list-grid" id="comp-jobs-list" style="margin-top:6px">
+          ${(() => {
+            let jobs = [];
+            try { jobs = JSON.parse(localStorage.getItem("cc_company_jobs") || "[]"); } catch { jobs = []; }
+            if (!jobs.length) return `<p class="muted">Keine offenen Spieler-Firmen-Jobs.</p>`;
+            return jobs.map((j) => `
+              <div class="list-item">
+                <div>
+                  <strong>🏢 ${j.ownerName}s Firma</strong> — Produziert <strong>${j.prodName}</strong>
+                  <span class="badge" style="color:#4ade80">Gehalt: ${j.salary.toLocaleString("de-DE")} €/Schicht</span>
+                </div>
+                <button class="btn btn-gold btn-sm btn-work-comp-job" data-id="${j.id}">💼 Schicht arbeiten (-10 En)</button>
+              </div>
+            `).join("");
+          })()}
+        </div>
+      </div>
     </div>
   `;
 
@@ -276,5 +309,30 @@ export function renderFactionsAndEmpireView({
   container.querySelector("#btn-hire-classmate")?.addEventListener("click", () => {
     const uid = container.querySelector("#hire-classmate-uid")?.value;
     if (uid) onInviteClassmateCompany(uid);
+  });
+  container.querySelector("#btn-post-comp-job")?.addEventListener("click", () => {
+    const prodEl = container.querySelector("#comp-job-prod");
+    const salEl = container.querySelector("#comp-job-salary");
+    if (!prodEl || !salEl) return;
+    const prod = prodEl.value;
+    const prodName = prodEl.options[prodEl.selectedIndex]?.text || prod;
+    const salary = Math.max(150, Math.round(Number(salEl.value || 600)));
+    let jobs = [];
+    try { jobs = JSON.parse(localStorage.getItem("cc_company_jobs") || "[]"); } catch { jobs = []; }
+    jobs.unshift({ id: `cj_${Date.now()}`, ownerUid: me.uid, ownerName: me.name, prod, prodName, salary });
+    localStorage.setItem("cc_company_jobs", JSON.stringify(jobs.slice(0, 12)));
+    renderFactionsAndEmpireView({
+      container, me, players, onCreateGang, onJoinGang, onLeaveGang, onGangDonate, onBuyGangUpgrade,
+      onStartOrganizedCrime, onBuyHousing, onBuyHouseUpgrade, onHarvestPlantation, onCraftDrug, onHouseHeal,
+      onVaultTransfer, onBuyCompany, onUpgradeCompany, onHireCompanyNpc, onInviteClassmateCompany
+    });
+  });
+  container.querySelectorAll(".btn-work-comp-job").forEach((b) => {
+    b.addEventListener("click", () => {
+      let jobs = [];
+      try { jobs = JSON.parse(localStorage.getItem("cc_company_jobs") || "[]"); } catch { jobs = []; }
+      const job = jobs.find((x) => x.id === b.dataset.id);
+      if (job && window.__ccWorkCompanyJob) window.__ccWorkCompanyJob(job);
+    });
   });
 }

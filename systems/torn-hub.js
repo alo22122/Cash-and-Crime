@@ -6,7 +6,7 @@ import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCr
 import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=34";
 import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js?v=30";
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
-import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=28";
+import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=36";
 import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js?v=33";
 import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET, getCasinoJackpot, addCasinoJackpot, resetCasinoJackpot } from "./casino.js?v=29";
 import { renderSocialView } from "./social.js";
@@ -15,7 +15,7 @@ import { openSkillChallenge } from "./skill-challenge.js?v=30";
 import { renderTutorialBanner } from "./tutorial.js";
 import { renderCityMapView, conquerDistrictForGang, sabotageDistrict, forceTakeoverDistrict, fortifyDistrict, getTerritoryOwner, getGangOwnedDistricts, respawnMapLootSpot, MAP_DISTRICTS, resetAllTerritories } from "./city-map.js?v=34";
 import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
-import { renderExtrasView } from "./extras.js";
+import { renderExtrasView, COOP_ROLES, getCoopLobby, saveCoopLobby } from "./extras.js?v=36";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
 import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=34";
 import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
@@ -2213,6 +2213,39 @@ export function renderTornHub({ getState, showToast, force = false }) {
       });
     });
   } else if (activeSub === "factions" || activeSub === "factions_gang" || activeSub === "houses" || activeSub === "companies" || activeSub === "gangs") {
+    window.__ccWorkCompanyJob = async (job) => {
+      const curEn = me.energy ?? 100;
+      if (curEn < 10) return showToast("10 Energy benötigt!", "err");
+      const owner = st.players[job.ownerUid];
+      if (!owner) return showToast("Firmenbesitzer nicht gefunden!", "err");
+      if ((owner.cash || 0) + (owner.bank || 0) < job.salary) return showToast("Firmenbesitzer hat nicht genug Geld für Gehalt!", "err");
+      openSkillChallenge({
+        title: `Firmen-Schicht bei ${job.ownerName} (-10 Energy)`,
+        difficulty: 1,
+        mode: "timing",
+        onSuccess: async () => {
+          const ownerSpent = spendMoney(owner, job.salary);
+          const ownerPatch = { ...(ownerSpent || {}), cash: ((ownerSpent?.cash ?? owner.cash ?? 0) + 400) };
+          if (job.prod === "steelPlates" || job.prod === "microchips") {
+            ownerPatch.intermediates = { ...(owner.intermediates || {}), [job.prod]: (owner.intermediates?.[job.prod] || 0) + 2 };
+          } else if (job.prod === "standard") {
+            ownerPatch.ammo = { ...(owner.ammo || {}), standard: (owner.ammo?.standard || 0) + 5 };
+          } else if (job.prod === "bandage") {
+            ownerPatch.meds = { ...(owner.meds || {}), bandage: (owner.meds?.bandage || 0) + 3 };
+          }
+          const newXp = (me.xp || 0) + 35;
+          playSound("coin");
+          await updatePlayer(me.uid, { energy: curEn - 10, cash: (me.cash || 0) + job.salary, xp: newXp, level: Math.max(me.level || 1, calcLevelFromXp(newXp)) });
+          await updatePlayer(owner.uid, ownerPatch);
+          showToast(`💼 Schicht beendet! +${job.salary.toLocaleString("de-DE")} € & +35 XP (${job.ownerName} erhält Waren)!`, "ok");
+        },
+        onFail: async () => {
+          playSound("fail");
+          await updatePlayer(me.uid, { energy: curEn - 10 });
+          showToast("Schicht verpatzt! -10 Energy, kein Gehalt.", "err");
+        }
+      });
+    };
     renderFactionsAndEmpireView({
       container,
       me,
@@ -2489,29 +2522,68 @@ export function renderTornHub({ getState, showToast, force = false }) {
       onStartCoopHeist: async () => {
         const curNerve = me.nerve ?? 30;
         if (curNerve < 8) return showToast("Nicht genug Nerve (8 benötigt)!", "err");
-        const spent = spendMoney(me, 1000);
-        if (!spent) return showToast("1.000 € Einsatz benötigt!", "err");
+        await updatePlayer(me.uid, { nerve: curNerve - 8 });
+        saveCoopLobby({ hostUid: me.uid, hostName: me.name, roles: {}, createdAt: Date.now() });
+        playSound("click");
+        showToast("🚀 Co-op-Heist-Lobby eröffnet! Wähle deine Spezialrolle!", "ok");
+        renderTornHub({ getState, showToast, force: true });
+      },
+      onJoinCoopRole: async (roleId) => {
+        const lobby = getCoopLobby();
+        if (!lobby) return;
+        const roleDef = COOP_ROLES.find((r) => r.id === roleId);
+        if (!roleDef || lobby.roles?.[roleId]) return;
+        const curEn = me.energy ?? 100;
+        if (curEn < 5) return showToast("5 Energy für Rolle benötigt!", "err");
         openSkillChallenge({
-          title: "Co-op-Heist: Zentralbank-Konvoi",
+          title: `Co-op Rolle: ${roleDef.name} (-5 Energy)`,
           difficulty: 2,
+          mode: roleDef.mode,
           onSuccess: async () => {
-            const gain = Math.round(2500 + Math.random() * 2500);
+            const fresh = getCoopLobby() || lobby;
+            fresh.roles = fresh.roles || {};
+            fresh.roles[roleId] = { uid: me.uid, name: me.name };
+            saveCoopLobby(fresh);
             playSound("win");
-            await updatePlayer(me.uid, {
-              ...spent,
-              nerve: curNerve - 8,
-              cash: (me.cash || 0) + gain,
-              xp: (me.xp || 0) + 120
-            });
-            await addEvent(`🤝 ${me.name} hat beim Co-op-Heist ${gain.toLocaleString("de-DE")} € erbeutet!`);
-            showToast(`Co-op-Heist geglückt! +${gain.toLocaleString("de-DE")} € (+120 XP)`, "ok");
+            await updatePlayer(me.uid, { energy: curEn - 5 });
+            showToast(`${roleDef.name} bereit für den Coup!`, "ok");
+            renderTornHub({ getState, showToast, force: true });
           },
           onFail: async () => {
             playSound("fail");
-            await updatePlayer(me.uid, { ...spent, nerve: curNerve - 8 });
-            showToast("Co-op-Heist verfehlt! -8 Nerve & Einsatz verloren.", "err");
+            await updatePlayer(me.uid, { energy: curEn - 5 });
+            showToast(`${roleDef.name}-Check verfehlt! -5 Energy.`, "err");
           }
         });
+      },
+      onExecuteCoopLobby: async () => {
+        const lobby = getCoopLobby();
+        if (!lobby) return;
+        const entries = Object.entries(lobby.roles || {});
+        if (!entries.length) return showToast("Mindestens 1 Rolle benötigt!", "err");
+        const hasHacker = Boolean(lobby.roles?.hacker);
+        const hasDemo = Boolean(lobby.roles?.demo);
+        const hasGunner = Boolean(lobby.roles?.gunner);
+        const basePool = 12000 + Math.floor(Math.random() * 13000) + (hasDemo ? 3000 : 0);
+        const totalPool = Math.round(basePool * (hasHacker ? 1.2 : 1.0));
+        const uniqueUids = [...new Set(entries.map(([, v]) => v.uid))];
+        const share = Math.round(totalPool / uniqueUids.length);
+        saveCoopLobby(null);
+        playSound("win");
+        for (const uid of uniqueUids) {
+          const p = st.players[uid];
+          if (!p) continue;
+          const newXp = (p.xp || 0) + 180;
+          await updatePlayer(uid, {
+            cash: (p.cash || 0) + share,
+            xp: newXp,
+            level: Math.max(p.level || 1, calcLevelFromXp(newXp)),
+            blackCrates: (p.blackCrates || 0) + (hasGunner ? 1 : 0)
+          });
+        }
+        await addEvent(`🤝 CO-OP-HEIST GEGLÜCKT! ${uniqueUids.length} Spieler teilen ${totalPool.toLocaleString("de-DE")} €!`);
+        showToast(`💥 CO-OP-COUP GEGLÜCKT! +${share.toLocaleString("de-DE")} € pro Spieler${hasGunner ? " + 1× 📦 Kiste!" : ""}!`, "ok");
+        renderTornHub({ getState, showToast, force: true });
       },
       onPlaceAuctionBid: (item, bid) => {
         const spent = spendMoney(me, bid);
