@@ -6,10 +6,10 @@ import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCr
 import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=38";
 import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js?v=30";
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
-import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=40";
-import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js?v=38";
-import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET, getCasinoJackpot, addCasinoJackpot, resetCasinoJackpot } from "./casino.js?v=29";
-import { renderSocialView } from "./social.js";
+import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=41";
+import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js?v=41";
+import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET, getCasinoJackpot, addCasinoJackpot, resetCasinoJackpot } from "./casino.js?v=41";
+import { renderSocialView } from "./social.js?v=41";
 import { renderAdminView } from "./admin.js";
 import { openSkillChallenge } from "./skill-challenge.js?v=30";
 import { renderTutorialBanner } from "./tutorial.js?v=39";
@@ -282,7 +282,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
       cigarettes: me.cigarettes,
       caymanBank: me.caymanBank,
       gangVaultItems: me.gangVaultItems,
-      eventsLen: activeSub === "social" ? (st.events || []).length : 0
+      latestEventKey: (activeSub === "social" || activeSub === "chat" || activeSub === "events") ? `${(st.events || []).length}:${st.events?.[0]?.id || st.events?.[0]?.createdAt || ""}` : ""
     });
     if (sig === lastRenderSig) return;
     lastRenderSig = sig;
@@ -1961,7 +1961,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
     });
     if (activeSub === "gym") filterCardsByHeading(container, ["Gym"]);
     if (activeSub === "arsenal") filterCardsByHeading(container, ["Arsenal", "Medizin"]);
-    if (activeSub === "pvp") filterCardsByHeading(container, ["Rundenkampf", "Kopfgeld", "NPC-Unterwelt-Bosse", "PvP-Ziele"]);
+    if (activeSub === "pvp") filterCardsByHeading(container, ["Rundenkampf", "Turnier", "Kopfgeld", "Hitman", "NPC-Unterwelt-Bosse", "PvP-Ziele"]);
   } else if (activeSub === "travel") {
     renderTravelView({
       container,
@@ -2410,6 +2410,35 @@ export function renderTornHub({ getState, showToast, force = false }) {
         playSound("click");
         showToast(`📦 1× ${entry.name} aus Clan-Inventar genommen!`, "ok");
         renderTornHub({ getState, showToast, force: true });
+      } else if (act === "collect_protection") {
+        if (Date.now() < (me.gangProtCooldownUntil || 0)) {
+          const rem = Math.ceil(((me.gangProtCooldownUntil || 0) - Date.now()) / 1000);
+          return showToast(`Schutzgeld noch ${rem}s im Cooldown!`, "err");
+        }
+        const owned = getGangOwnedDistricts(me.gangName) || [];
+        if (owned.length === 0) return showToast("Dein Clan kontrolliert noch keinen Bezirk auf der Stadt-Karte!", "err");
+        const gain = owned.length * 400;
+        addGangXp(me.gangName, 20);
+        playSound("coin");
+        await updatePlayer(me.uid, { gangBank: (me.gangBank || 0) + gain, gangProtCooldownUntil: Date.now() + 300000 });
+        showToast(`💰 Schutzgeld aus ${owned.length} Bezirk(en) eingetrieben: +${gain.toLocaleString("de-DE")} € in Clan-Kasse!`, "ok");
+        renderTornHub({ getState, showToast, force: true });
+      } else if (act === "sabotage_district") {
+        const curEn = me.energy ?? 100;
+        if (curEn < 15) return showToast("15 Energy für Bezirks-Sabotage benötigt!", "err");
+        const enemyDist = MAP_DISTRICTS.find((d) => {
+          const o = getTerritoryOwner(d.id);
+          return o && o.gangName && o.gangName !== me.gangName;
+        });
+        if (!enemyDist) return showToast("Kein rivalisierender Bezirk zum Sabotieren gefunden!", "err");
+        const res = sabotageDistrict(enemyDist.id, me.gangName);
+        if (!res?.ok) return showToast(res?.msg || "Sabotage fehlgeschlagen!", "err");
+        addGangXp(me.gangName, 30);
+        playSound("win");
+        await updatePlayer(me.uid, { energy: curEn - 15, gangBank: (me.gangBank || 0) + 500, xp: (me.xp || 0) + 45 });
+        await addEvent(`💣 ${me.name} (${me.gangName}) sabotiert ${enemyDist.name} (+500 € Clan-Kasse)!`);
+        showToast(`💣 ${enemyDist.name} sabotiert! +500 € Clan-Kasse & +30 Clan-XP!`, "ok");
+        renderTornHub({ getState, showToast, force: true });
       }
     };
 
@@ -2589,7 +2618,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
     });
     if (activeSub === "houses" || activeSub === "plantation") filterCardsByHeading(container, ["Haus-Innenraum", "Größeres Haus"]);
     if (activeSub === "companies") filterCardsByHeading(container, ["Firmen"]);
-    if (activeSub === "gangs" || activeSub === "organized_crimes" || activeSub === "factions_gang") filterCardsByHeading(container, ["Gang"]);
+    if (activeSub === "gangs" || activeSub === "organized_crimes" || activeSub === "factions_gang") filterCardsByHeading(container, ["Gang", "Clan"]);
   } else if (activeSub === "missions" || activeSub === "merits") {
     renderMissionsView({
       container,
@@ -2644,28 +2673,64 @@ export function renderTornHub({ getState, showToast, force = false }) {
         showToast(`"${item.name}" für ${item.credits} Credits gekauft!`, "ok");
       }
     });
+    window.__ccRunDarknetContract = async (cId) => {
+      const slot = Math.floor(Date.now() / 180000);
+      const CONTRACTS = [
+        { id: "dn_courier", name: "📦 Krypto-Stick Kurier", energy: 10, cash: 650, xp: 40, minLvl: 1 },
+        { id: "dn_sabotage", name: "💻 Server-Sabotage", energy: 15, cash: 1100, xp: 65, minLvl: 3 },
+        { id: "dn_witness", name: "🕶️ Zeugen-Einschüchterung", energy: 20, cash: 1650, xp: 95, minLvl: 5 }
+      ];
+      const c = CONTRACTS.find((x) => x.id === cId);
+      if (!c) return;
+      if ((me.level || 1) < c.minLvl) return showToast(`Ab Level ${c.minLvl}!`, "err");
+      const doneSlot = me.darknetDoneSlot === slot ? (me.darknetDoneIds || []) : [];
+      if (doneSlot.includes(c.id)) return showToast("In dieser Welle bereits erledigt!", "err");
+      const curEn = me.energy ?? 100;
+      if (curEn < c.energy) return showToast(`${c.energy} Energy benötigt!`, "err");
+      const bonusCash = Math.round(c.cash * 1.35);
+      playSound("win");
+      await updatePlayer(me.uid, {
+        energy: curEn - c.energy,
+        cash: (me.cash || 0) + bonusCash,
+        xp: (me.xp || 0) + c.xp,
+        darknetDoneSlot: slot,
+        darknetDoneIds: [...doneSlot, c.id]
+      });
+      showToast(`📱 ${c.name} abgeschlossen! +${bonusCash.toLocaleString("de-DE")} € (+35% Zeitbonus) & +${c.xp} XP!`, "ok");
+    };
   } else if (activeSub === "casino") {
     renderCasinoView({
       container,
       me,
       maxBet: casinoMaxBet,
-      onPlayCasino: async (game, bet, setResult) => {
-        const spent = spendMoney(me, bet);
-        if (!spent) return showToast("Nicht genug Geld!", "err");
-        addCasinoJackpot(Math.max(10, Math.round(bet * 0.05)));
-        const res = resolveCasinoGame(game, bet);
+      showToast,
+      onCasinoSettle: async (deltaCash, opts = {}) => {
+        if (deltaCash < 0) {
+          const bet = Math.abs(deltaCash);
+          const spent = spendMoney(me, bet);
+          if (!spent) {
+            showToast("Nicht genug Geld für diesen Einsatz!", "err");
+            return false;
+          }
+          if (opts.betForJackpot) addCasinoJackpot(Math.max(10, Math.round(opts.betForJackpot * 0.05)));
+          await updatePlayer(me.uid, spent);
+          return true;
+        }
         let jackpotBonus = 0;
-        if (res.jackpotHit) {
+        if (opts.jackpotHit) {
           jackpotBonus = getCasinoJackpot();
           resetCasinoJackpot();
           await addEvent(`💎 JACKPOT! ${me.name} räumt ${jackpotBonus.toLocaleString("de-DE")} € im Neon-Casino ab!`);
           showToast(`💎 NEON-JACKPOT GEKNACKT! +${jackpotBonus.toLocaleString("de-DE")} €!`, "ok");
         }
-        playSound(res.win > 0 ? "coin" : "fail");
-        const patch = { ...spent, cash: (spent.cash || 0) + res.win + jackpotBonus };
-        if (res.hospital) patch.hospitalUntil = Date.now() + 90000;
-        await updatePlayer(me.uid, patch);
-        setResult(jackpotBonus > 0 ? `${res.msg} (+${jackpotBonus.toLocaleString("de-DE")} € Jackpot!)` : res.msg);
+        const totalWin = Math.max(0, Math.round(deltaCash)) + jackpotBonus;
+        const patch = {};
+        if (totalWin > 0) patch.cash = (me.cash || 0) + totalWin;
+        if (opts.hospitalSec) patch.hospitalUntil = Date.now() + opts.hospitalSec * 1000;
+        if (Object.keys(patch).length > 0) await updatePlayer(me.uid, patch);
+        playSound(opts.win ? "coin" : "fail");
+        if (opts.msg) showToast(opts.msg, opts.win ? "ok" : "err");
+        return true;
       }
     });
   } else if (activeSub === "extras" || activeSub === "newspaper" || activeSub === "events" || activeSub === "auction") {
@@ -2830,6 +2895,9 @@ export function renderTornHub({ getState, showToast, force = false }) {
       events: st.events,
       onSendChat: async (txt) => {
         await addEvent(`💬 ${me.name}: ${txt}`);
+        playSound("click");
+        showToast("Nachricht gesendet!", "ok");
+        renderTornHub({ getState, showToast, force: true });
       },
       onSendPM: async (targetUid, txt) => {
         const target = st.players[targetUid];

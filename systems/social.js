@@ -89,17 +89,25 @@ export function renderSocialView({
     </div>
   `;
 
-  container.querySelector("#btn-send-chat")?.addEventListener("click", () => {
+  const sendChat = () => {
     const inp = container.querySelector("#chat-input");
     const txt = inp?.value?.trim();
     if (txt) { onSendChat(txt); inp.value = ""; }
+  };
+  container.querySelector("#btn-send-chat")?.addEventListener("click", sendChat);
+  container.querySelector("#chat-input")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); sendChat(); }
   });
 
-  container.querySelector("#btn-send-pm")?.addEventListener("click", () => {
+  const sendPm = () => {
     const uid = container.querySelector("#pm-target")?.value;
     const inp = container.querySelector("#pm-text");
     const txt = inp?.value?.trim();
     if (uid && txt) { onSendPM(uid, txt); inp.value = ""; }
+  };
+  container.querySelector("#btn-send-pm")?.addEventListener("click", sendPm);
+  container.querySelector("#pm-text")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); sendPm(); }
   });
 
   container.querySelector("#btn-send-trade")?.addEventListener("click", () => {

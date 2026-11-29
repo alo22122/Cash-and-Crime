@@ -228,6 +228,15 @@ export function renderFactionsAndEmpireView({
               </div>
 
               <div style="margin-top:0.75rem;padding:0.65rem;border-radius:5px;background:#0d1016;border:1px solid #262d3b">
+                <strong>🏴‍☠️ Schutzgeld &amp; Bezirks-Sabotage</strong>
+                <p class="muted" style="font-size:0.8rem;margin:4px 0 6px">Kassiere Schutzgeld von kontrollierten Bezirken (+400 € pro Bezirk in Clan-Kasse, 5m CD) oder sabotiere rivalisierende Bezirke (-15 Energy → +500 € Beute &amp; -50 Gegner-Kontrolle).</p>
+                <div class="btn-row">
+                  <button class="btn btn-gold btn-sm" id="btn-gang-protection">💰 Schutzgeld eintreiben</button>
+                  <button class="btn btn-danger btn-sm" id="btn-gang-sabotage">💣 Rivalen-Bezirk sabotieren (-15 Energy)</button>
+                </div>
+              </div>
+
+              <div style="margin-top:0.75rem;padding:0.65rem;border-radius:5px;background:#0d1016;border:1px solid #262d3b">
                 <strong>💬 Interner Clan-Chat (${me.gangName})</strong>
                 <div style="max-height:110px;overflow-y:auto;margin:6px 0;font-size:0.82rem;display:flex;flex-direction:column;gap:3px">
                   ${gChat.length ? gChat.slice(0, 8).map((c) => `<div><strong style="color:${me.gangColor || "#f5c451"}">${c.name}:</strong> ${c.text}</div>`).join("") : `<span class="muted">Noch keine Clan-Nachrichten.</span>`}
@@ -400,8 +409,6 @@ export function renderFactionsAndEmpireView({
   container.querySelector("#btn-gang-upg-energy")?.addEventListener("click", () => onBuyGangUpgrade("energy", 25000));
   container.querySelector("#btn-gang-upg-crime")?.addEventListener("click", () => onBuyGangUpgrade("crime", 35000));
   container.querySelector("#btn-gang-upg-combat")?.addEventListener("click", () => onBuyGangUpgrade("combat", 50000));
-  container.querySelectorAll(".btn-clan-item-dep").forEach((b) => b.addEventListener("click", () => onGangDonate(0, b.dataset.item, 1)));
-  container.querySelectorAll(".btn-clan-item-wd").forEach((b) => b.addEventListener("click", () => onGangDonate(0, b.dataset.item, -1)));
   container.querySelectorAll(".btn-join-gang").forEach((b) => b.addEventListener("click", () => onJoinGang(b.dataset.name, b.dataset.color)));
   container.querySelector("#btn-vault-dep")?.addEventListener("click", () => onVaultTransfer(1000));
   container.querySelector("#btn-vault-wd")?.addEventListener("click", () => onVaultTransfer(-1000));
@@ -453,7 +460,9 @@ export function renderFactionsAndEmpireView({
   container.querySelectorAll(".btn-clan-inv-wd").forEach((b) => {
     b.addEventListener("click", () => window.__ccGangAction?.("clan_inv_wd", { uid: b.dataset.uid }));
   });
-  container.querySelector("#btn-gang-chat-send")?.addEventListener("click", () => {
+  container.querySelector("#btn-gang-protection")?.addEventListener("click", () => window.__ccGangAction?.("collect_protection"));
+  container.querySelector("#btn-gang-sabotage")?.addEventListener("click", () => window.__ccGangAction?.("sabotage_district"));
+  const sendGangChat = () => {
     const inp = container.querySelector("#gang-chat-inp");
     const txt = inp?.value?.trim();
     if (!txt || !me.gangName) return;
@@ -466,5 +475,9 @@ export function renderFactionsAndEmpireView({
       onStartOrganizedCrime, onBuyHousing, onBuyHouseUpgrade, onHarvestPlantation, onCraftDrug, onHouseHeal,
       onVaultTransfer, onBuyCompany, onUpgradeCompany, onHireCompanyNpc, onInviteClassmateCompany
     });
+  };
+  container.querySelector("#btn-gang-chat-send")?.addEventListener("click", sendGangChat);
+  container.querySelector("#gang-chat-inp")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); sendGangChat(); }
   });
 }

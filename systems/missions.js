@@ -91,6 +91,42 @@ export function renderMissionsView({ container, me, onClaimMission, onSpendMerit
         }).join("")}
       </div>
     </div>
+
+    ${(() => {
+      const slot = Math.floor(Date.now() / 180000);
+      const remSec = Math.max(1, Math.ceil(((slot + 1) * 180000 - Date.now()) / 1000));
+      const CONTRACTS = [
+        { id: "dn_courier", name: "📦 Krypto-Stick Kurier (Hafen → Innenstadt)", energy: 10, cash: 650, xp: 40, minLvl: 1 },
+        { id: "dn_sabotage", name: "💻 Server-Sabotage (Konzern-Netzwerk)", energy: 15, cash: 1100, xp: 65, minLvl: 3 },
+        { id: "dn_witness", name: "🕶️ Zeugen-Einschüchterung (VIP-Auftrag)", energy: 20, cash: 1650, xp: 95, minLvl: 5 }
+      ];
+      const doneSlot = me.darknetDoneSlot === slot ? (me.darknetDoneIds || []) : [];
+      return `
+        <div class="card" style="border-color:rgba(168,85,247,0.45);background:rgba(168,85,247,0.06)">
+          <div class="card-head">
+            <h4>📱 Darknet-Live-Aufträge (Zeitlich begrenzt)</h4>
+            <span class="badge" style="color:#c084fc">⏱️ Neue Welle in ${Math.floor(remSec / 60)}m ${remSec % 60}s</span>
+          </div>
+          <p class="subtitle">Erledige schnelle Unterwelt-Aufträge vor Ablauf des Timers für <strong>+35% Zeitbonus</strong>!</p>
+          <div class="crime-grid" style="margin-top:8px">
+            ${CONTRACTS.map((c) => {
+              const done = doneSlot.includes(c.id);
+              const locked = (me.level || 1) < c.minLvl;
+              const bonusCash = Math.round(c.cash * 1.35);
+              return `
+                <div class="crime-item">
+                  <div class="crime-top"><strong>${c.name}</strong><span class="badge">-${c.energy} Energy</span></div>
+                  <div class="crime-meta"><span>Ab Lvl ${c.minLvl}</span><span>+${bonusCash.toLocaleString("de-DE")} € · +${c.xp} XP</span></div>
+                  <button class="btn btn-primary btn-sm btn-darknet-contract" data-id="${c.id}" ${done || locked ? "disabled" : ""}>
+                    ${done ? "Erledigt ✅" : locked ? `Ab Lvl ${c.minLvl}` : "Auftrag annehmen"}
+                  </button>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    })()}
   `;
 
   container.innerHTML = html;
@@ -99,4 +135,5 @@ export function renderMissionsView({ container, me, onClaimMission, onSpendMerit
   container.querySelectorAll(".btn-credit-buy").forEach((b) => b.addEventListener("click", () => onBuyCreditShop(b.dataset.id)));
   container.querySelectorAll(".btn-claim-mission").forEach((b) => b.addEventListener("click", () => onClaimMission(b.dataset.id)));
   container.querySelectorAll(".btn-spend-merit").forEach((b) => b.addEventListener("click", () => onSpendMerit(b.dataset.id)));
+  container.querySelectorAll(".btn-darknet-contract").forEach((b) => b.addEventListener("click", () => window.__ccRunDarknetContract?.(b.dataset.id)));
 }
