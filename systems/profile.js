@@ -29,7 +29,7 @@ function getGearName(slot, id) {
   return id;
 }
 
-export function renderProfileView({ container, me }) {
+export function renderProfileView({ container, me, onPrestige }) {
   const cash = Math.round(me.cash || 0);
   const bank = Math.round(me.bank || 0);
   const dirty = Math.round(me.dirtyCash || 0);
@@ -38,6 +38,8 @@ export function renderProfileView({ container, me }) {
   const bp = calcBattlePower(me);
   const stats = me.stats || { str: 10, def: 10, spd: 10, dex: 10 };
   const house = HOUSING_TIERS.find((h) => h.id === (me.housing || "basement")) || HOUSING_TIERS[0];
+  const prestige = me.prestige || 0;
+  const canPrestige = (me.level || 1) >= 25;
 
   const unlockedAwards = AWARDS.filter((a) => a.check(me, netWorth, bp));
 
@@ -47,6 +49,17 @@ export function renderProfileView({ container, me }) {
       <p>Deine komplette Charakter-Übersicht, Kampfwerte, Finanzen und freigeschaltete Auszeichnungen.</p>
     </div>
     ${renderLevelProgressBar(me, "Dein Charakter-Level")}
+
+    <div class="card" style="border-color:rgba(245,196,81,0.45);background:rgba(245,196,81,0.06)">
+      <div class="card-head">
+        <h4>👑 Prestige-System (Stufe ${prestige} · +${prestige * 25}% Bonus)</h4>
+        <span class="badge" style="color:#f5c451">${canPrestige ? "✓ Bereit!" : `Ab Level 25 (aktuell ${me.level || 1})`}</span>
+      </div>
+      <p class="subtitle" style="margin:6px 0">Ab Level 25 kannst du ins nächste Prestige aufsteigen: Level &amp; XP starten bei 1, aber du behältst alle Items/Geld und bekommst dauerhaft <strong>+25% mehr XP &amp; Crime-Beute</strong> pro Prestige-Stufe!</p>
+      <button type="button" class="btn btn-gold btn-sm" id="btn-prestige-up" ${canPrestige ? "" : "disabled"}>
+        ${canPrestige ? `🌟 Prestige ${prestige + 1} starten (+25% Dauer-Bonus)` : "🔒 Erst ab Level 25 verfügbar"}
+      </button>
+    </div>
 
     <div class="card">
       <div class="card-head">
@@ -98,4 +111,8 @@ export function renderProfileView({ container, me }) {
       </div>
     </div>
   `;
+
+  container.querySelector("#btn-prestige-up")?.addEventListener("click", () => {
+    if (onPrestige) onPrestige();
+  });
 }

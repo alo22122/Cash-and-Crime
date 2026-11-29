@@ -21,7 +21,21 @@ import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TO
 import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
 import { renderCraftingTableView } from "./crafting.js?v=31";
 import { renderPlantationView, PLANT_STRAINS, getPotProgress, getQualityLabel, getWaterCooldownSec, MAX_WATER_PER_POT, stopPlantationTimer } from "./plantation.js?v=24";
-import { renderProfileView } from "./profile.js?v=30";
+import { renderProfileView } from "./profile.js?v=35";
+
+export function maybeTriggerHeatRaid(me, nextHeat, curCash) {
+  if (nextHeat < 80) return { raided: false, heat: nextHeat };
+  const chance = nextHeat >= 100 ? 1.0 : 0.45;
+  if (Math.random() >= chance) return { raided: false, heat: nextHeat };
+  const lostCash = Math.round((curCash || 0) * 0.35);
+  return {
+    raided: true,
+    heat: 25,
+    lostCash,
+    cash: Math.max(0, (curCash || 0) - lostCash),
+    jailUntil: Date.now() + 90000
+  };
+}
 
 export function hasGangPerk(me, districtId) {
   if (!me?.gangName) return false;
@@ -983,15 +997,38 @@ export function renderTornHub({ getState, showToast, force = false }) {
                 wearMsg = ` (⚠️ 1× ${tDef?.name || res.tool} verbraucht/abgenutzt!)`;
               }
             }
-            const newXp = (me.xp || 0) + res.xpGain;
+            const prestigeMult = 1 + (me.prestige || 0) * 0.25;
+            const cashEarned = Math.round((res.dirtyGain || 0) * prestigeMult);
+            const xpEarned = Math.round((res.xpGain || 0) * prestigeMult);
+            const newXp = (me.xp || 0) + xpEarned;
             const newLevel = Math.max(me.level || 1, calcLevelFromXp(newXp));
+            const rawNextHeat = Math.min(100, (me.heat || 0) + res.heatGain);
+            const nextCash = (me.cash || 0) + cashEarned;
+            const raid = maybeTriggerHeatRaid(me, rawNextHeat, nextCash);
+            if (raid.raided) {
+              playSound("siren");
+              await updatePlayer(me.uid, {
+                nerve: Math.max(0, currentNerve - nerveCost),
+                cash: raid.cash,
+                xp: newXp,
+                level: newLevel,
+                heat: raid.heat,
+                jailUntil: raid.jailUntil,
+                crimesDone: (me.crimesDone || 0) + 1,
+                loot,
+                inventory
+              });
+              await addEvent(`🚨 POLIZEI-RAZZIA gegen ${me.name} (Heat ${rawNextHeat}%)! -${raid.lostCash.toLocaleString("de-DE")} € & 90s Knast!`);
+              showToast(`🚨 RAZZIA bei ${rawNextHeat}% Heat! -${raid.lostCash.toLocaleString("de-DE")} € & 90s Knast!`, "err");
+              return;
+            }
             playSound("coin");
             await updatePlayer(me.uid, {
               nerve: Math.max(0, currentNerve - nerveCost),
-              cash: (me.cash || 0) + res.dirtyGain,
+              cash: nextCash,
               xp: newXp,
               level: newLevel,
-              heat: Math.min(100, (me.heat || 0) + res.heatGain),
+              heat: rawNextHeat,
               crimesDone: (me.crimesDone || 0) + 1,
               loot,
               inventory
@@ -1000,9 +1037,23 @@ export function renderTornHub({ getState, showToast, force = false }) {
           },
           onFail: async () => {
             playSound("fail");
+            const rawNextHeat = Math.min(100, (me.heat || 0) + 5);
+            const raid = maybeTriggerHeatRaid(me, rawNextHeat, me.cash || 0);
+            if (raid.raided) {
+              playSound("siren");
+              await updatePlayer(me.uid, {
+                nerve: Math.max(0, currentNerve - nerveCost),
+                cash: raid.cash,
+                heat: raid.heat,
+                jailUntil: raid.jailUntil
+              });
+              await addEvent(`🚨 POLIZEI-RAZZIA gegen ${me.name} (Heat ${rawNextHeat}%)! -${raid.lostCash.toLocaleString("de-DE")} € & 90s Knast!`);
+              showToast(`🚨 RAZZIA bei ${rawNextHeat}% Heat! -${raid.lostCash.toLocaleString("de-DE")} € & 90s Knast!`, "err");
+              return;
+            }
             await updatePlayer(me.uid, {
               nerve: Math.max(0, currentNerve - nerveCost),
-              heat: Math.min(100, (me.heat || 0) + 5)
+              heat: rawNextHeat
             });
             showToast(`Skill-Check verfehlt! -${nerveCost} Nerve, keine Beute (+5 Heat).`, "err");
           }
@@ -2658,7 +2709,18 @@ export function renderTornHub({ getState, showToast, force = false }) {
       }
     });
   } else if (activeSub === "profile") {
-    renderProfileView({ container, me });
+    renderProfileView({
+      container,
+      me,
+      onPrestige: async () => {
+        if ((me.level || 1) < 25) return showToast("Prestige erst ab Level 25 möglich!", "err");
+        const nextPrestige = (me.prestige || 0) + 1;
+        playSound("win");
+        await updatePlayer(me.uid, { prestige: nextPrestige, level: 1, xp: 0 });
+        await addEvent(`👑 ${me.name} ist ins Prestige ${nextPrestige} aufgestiegen (+${nextPrestige * 25}% Dauer-Bonus)!`);
+        showToast(`🌟 PRESTIGE ${nextPrestige} ERREICHT! +${nextPrestige * 25}% XP & Crime-Beute!`, "ok");
+      }
+    });
   }
 
   const cityEv = getActiveCityEvent();
