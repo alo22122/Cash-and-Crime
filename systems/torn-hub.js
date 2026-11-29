@@ -1,12 +1,12 @@
 // Zentraler Hub für alle 16 Torn-Imperium-Systeme
 import { updatePlayer, addEvent, resetDemoState, createMarketListing } from "../firebase-service.js";
-import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, AMMO_TYPES, WEAPON_MODS, WEAPON_RARITIES, MEDS, DRUGS, HAPPY_ITEMS, COUNTRIES } from "../data/catalog.js?v=24";
+import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, AMMO_TYPES, WEAPON_MODS, WEAPON_RARITIES, MEDS, DRUGS, HAPPY_ITEMS, COUNTRIES } from "../data/catalog.js?v=40";
 import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp, getCrimeMinigameMode, isJailed, getJailRemainingSec } from "./crimes.js?v=38";
 import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=38";
 import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=38";
 import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js?v=30";
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
-import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=39";
+import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=40";
 import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js?v=38";
 import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET, getCasinoJackpot, addCasinoJackpot, resetCasinoJackpot } from "./casino.js?v=29";
 import { renderSocialView } from "./social.js";
@@ -689,12 +689,14 @@ export function renderTornHub({ getState, showToast, force = false }) {
       onBossDuelDistrict: async (distId) => {
         if (!me.gangName) return showToast("Du brauchst eine Gang für ein Boss-Duell!", "err");
         const curEn = me.energy ?? 100;
-        if (curEn < 15) return showToast("15 Energy für ein Boss-Duell benötigt!", "err");
+        if (curEn < 20) return showToast("20 Energy für ein Boss-Duell benötigt!", "err");
+        const spent = spendMoney(me, 3000);
+        if (!spent) return showToast("3.000 € Einsatz für ein Boss-Duell benötigt!", "err");
         const dist = MAP_DISTRICTS.find((d) => d.id === distId);
         const owner = getTerritoryOwner(distId);
         const enemyPlayer = owner?.ownerUid ? st.players?.[owner.ownerUid] : null;
         openSkillChallenge({
-          title: `👑 Boss-Duell um ${dist?.name || distId} (-15 Energy)`,
+          title: `👑 Boss-Duell um ${dist?.name || distId} (-20 Energy · 3.000 €)`,
           difficulty: 3,
           mode: "timing",
           onSuccess: async () => {
@@ -703,19 +705,19 @@ export function renderTornHub({ getState, showToast, force = false }) {
             if (myPow >= enPow) {
               forceTakeoverDistrict(distId, me.gangName, me.gangColor || "#ef4444", me.uid, me.name);
               playSound("win");
-              await updatePlayer(me.uid, { energy: curEn - 15, pvpWins: (me.pvpWins || 0) + 1, xp: (me.xp || 0) + 90 });
+              await updatePlayer(me.uid, { ...spent, energy: curEn - 20, pvpWins: (me.pvpWins || 0) + 1, xp: (me.xp || 0) + 90 });
               await addEvent(`👑 ${me.name} (${me.gangName}) besiegt den Boss von ${dist?.name || distId} im Duell — SOFORT-ÜBERNAHME!`);
               showToast(`👑 BOSS-DUELL GEWONNEN! ${dist?.name} gehört sofort ${me.gangName}!`, "ok");
             } else {
               playSound("siren");
-              await updatePlayer(me.uid, { energy: curEn - 15, hp: 15, hospitalUntil: Date.now() + 60000 });
+              await updatePlayer(me.uid, { ...spent, energy: curEn - 20, hp: 15, hospitalUntil: Date.now() + 60000 });
               showToast(`👑 Boss-Duell knapp verloren (Stärke ${Math.round(myPow)} vs ${Math.round(enPow)})! 60s Krankenhaus.`, "err");
             }
             renderTornHub({ getState, showToast, force: true });
           },
           onFail: async () => {
             playSound("siren");
-            await updatePlayer(me.uid, { energy: curEn - 15, hp: 15, hospitalUntil: Date.now() + 60000 });
+            await updatePlayer(me.uid, { ...spent, energy: curEn - 20, hp: 15, hospitalUntil: Date.now() + 60000 });
             showToast("👑 Im Boss-Duell niedergestreckt! 60s Krankenhaus!", "err");
             renderTornHub({ getState, showToast, force: true });
           }
@@ -1000,8 +1002,8 @@ export function renderTornHub({ getState, showToast, force = false }) {
         }
         const patch = { drugs, addiction: Math.min(100, (me.addiction || 0) + d.addiction), drugCooldownUntil: Date.now() + DRUG_COOLDOWN_MS };
         if (id === "xanax") {
-          patch.energy = (me.energy ?? 100) + 250;
-          showToast(`Xanax genommen! +250 Energy!`, "ok");
+          patch.energy = (me.energy ?? 100) + 75;
+          showToast(`Xanax genommen! +75 Energy!`, "ok");
         } else {
           const stats = { str: 10, def: 10, spd: 10, dex: 10, ...(me.stats || {}) };
           stats.str = Number((stats.str + 3 * d.gymBoost).toFixed(1));
@@ -1728,8 +1730,8 @@ export function renderTornHub({ getState, showToast, force = false }) {
         const nextHappy = Math.min(10000, (me.happy ?? 150) + (d.happyGain || 150));
         const patch = { drugs, happy: nextHappy, addiction: Math.min(100, (me.addiction || 0) + d.addiction), drugCooldownUntil: Date.now() + DRUG_COOLDOWN_MS };
         if (id === "xanax") {
-          patch.energy = (me.energy ?? 100) + 250;
-          showToast(`Xanax genommen! +250 Energy & +${d.happyGain || 700} Happy!`, "ok");
+          patch.energy = (me.energy ?? 100) + 75;
+          showToast(`Xanax genommen! +75 Energy & +${d.happyGain || 700} Happy!`, "ok");
         } else {
           const stats = { str: 10, def: 10, spd: 10, dex: 10, ...(me.stats || {}) };
           stats.str = Number((stats.str + 3 * d.gymBoost).toFixed(1));
@@ -1972,7 +1974,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
         if (curEn < 15) return showToast("Nicht genug Energy (15 benötigt)!", "err");
         const hasAirstrip = Boolean(me.houseUpgrades?.airstrip || me.housing === "island");
         const airportDisc = hasGangPerk(me, "airport") ? 0.8 : 1.0;
-        const effCost = hasAirstrip ? 0 : Math.round(c.cost * airportDisc);
+        const effCost = hasAirstrip ? Math.round(c.cost * 0.5 * airportDisc) : Math.round(c.cost * airportDisc);
         const effMin = hasAirstrip ? Math.round(c.min * 0.65) : c.min;
         const spent = effCost > 0 ? spendMoney(me, effCost) : {};
         if (effCost > 0 && !spent) return showToast("Nicht genug Geld für den Flug!", "err");
@@ -2319,70 +2321,94 @@ export function renderTornHub({ getState, showToast, force = false }) {
 
     window.__ccGangAction = async (act, payload = {}) => {
       if (!me.gangName) return;
-      if (act === "boss_attack") {
-        const curEn = me.energy ?? 100;
-        if (curEn < 10) return showToast("10 Energy für Gang-Boss-Raid benötigt!", "err");
-        let raid = { hp: 1000, maxHp: 1000 };
-        try { raid = JSON.parse(localStorage.getItem(`cc_gang_raid_${me.gangName}`) || "null") || { hp: 1000, maxHp: 1000 }; } catch {}
-        const dmg = Math.max(45, Math.round(calcBattlePower(me) * 1.15));
-        raid.hp = Math.max(0, raid.hp - dmg);
-        if (raid.hp <= 0) {
-          raid = { hp: 1000, maxHp: 1000 };
-          localStorage.setItem(`cc_gang_raid_${me.gangName}`, JSON.stringify(raid));
-          addGangXp(me.gangName, 120);
-          playSound("win");
-          await updatePlayer(me.uid, { energy: curEn - 10, gangBank: (me.gangBank || 0) + 5000, xp: (me.xp || 0) + 80 });
-          await addEvent(`🏰 ${me.gangName} hat die Kartell-Festung zerstört (+5.000 € Gang-Kasse & +120 Gang-XP)!`);
-          showToast(`🏰 BOSS BESIEGT! +5.000 € in Gang-Kasse & +120 Gang-XP!`, "ok");
-        } else {
-          localStorage.setItem(`cc_gang_raid_${me.gangName}`, JSON.stringify(raid));
-          addGangXp(me.gangName, 25);
-          playSound("click");
-          await updatePlayer(me.uid, { energy: curEn - 10, xp: (me.xp || 0) + 25 });
-          showToast(`⚔️ ${dmg} Schaden an Kartell-Festung! (${raid.hp}/${raid.maxHp} HP übrig · +25 Gang-XP)`, "ok");
-        }
+      if (act === "buy_perk") {
+        const { perkId, cost } = payload;
+        if (!perkId || (me.gangBank || 0) < cost) return showToast("Nicht genug Geld in der Clan-Kasse!", "err");
+        let gMeta = { xp: 0, level: 1, perks: {} };
+        try { gMeta = JSON.parse(localStorage.getItem(`cc_gang_meta_${me.gangName}`) || "null") || gMeta; } catch {}
+        if (!gMeta.perks) gMeta.perks = {};
+        if (gMeta.perks[perkId]) return showToast("Perk bereits freigeschaltet!", "err");
+        gMeta.perks[perkId] = true;
+        localStorage.setItem(`cc_gang_meta_${me.gangName}`, JSON.stringify(gMeta));
+        await updatePlayer(me.uid, { gangBank: (me.gangBank || 0) - cost });
+        addGangXp(me.gangName, 40);
+        playSound("win");
+        showToast("🧬 Clan-Perk freigeschaltet (+40 Clan-XP)!", "ok");
         renderTornHub({ getState, showToast, force: true });
-      } else if (act === "gang_plant") {
-        const curEn = me.energy ?? 100;
-        if (curEn < 4) return showToast("4 Energy benötigt!", "err");
-        if (Date.now() < (me.gangPlantCooldownUntil || 0)) return showToast("Gang-Plantage noch im Cooldown (5 Min.)!", "err");
-        const resources = { ...(me.resources || {}), plants: (me.resources?.plants || 0) + 2 };
-        addGangXp(me.gangName, 20);
-        playSound("coin");
-        await updatePlayer(me.uid, { energy: curEn - 4, resources, gangBank: (me.gangBank || 0) + 400, gangPlantCooldownUntil: Date.now() + 300000 });
-        showToast("🌿 Gang-Plantage geerntet: +2 Pflanzen, +400 € Gang-Kasse & +20 Gang-XP!", "ok");
-        renderTornHub({ getState, showToast, force: true });
-      } else if (act === "armory_dep" || act === "armory_wd") {
-        let armory = {};
-        try { armory = JSON.parse(localStorage.getItem(`cc_gang_armory_${me.gangName}`) || "{}"); } catch {}
-        const { kind, slot, id } = payload;
-        if (act === "armory_dep") {
-          if (kind === "drug") {
-            if ((me.drugs?.[id] || 0) < 1) return showToast("Nicht im Inventar!", "err");
-            armory[id] = (armory[id] || 0) + 1;
-            localStorage.setItem(`cc_gang_armory_${me.gangName}`, JSON.stringify(armory));
-            await updatePlayer(me.uid, { drugs: { ...(me.drugs || {}), [id]: me.drugs[id] - 1 } });
-            showToast(`📦 1× ${id} in Gang-Waffenkammer gelegt!`, "ok");
-          } else if (kind === "gear") {
-            const list = me.ownedGear?.[slot] || [];
-            if (!list.includes(id) || me.loadout?.[slot] === id) return showToast("Lege die Waffe erst ab (Schrank)!", "err");
-            armory[id] = (armory[id] || 0) + 1;
-            localStorage.setItem(`cc_gang_armory_${me.gangName}`, JSON.stringify(armory));
-            await updatePlayer(me.uid, { ownedGear: { ...(me.ownedGear || {}), [slot]: list.filter((x) => x !== id) } });
-            showToast(`🔫 1× ${id} in Gang-Waffenkammer gelegt!`, "ok");
-          }
+      } else if (act === "clan_inv_dep") {
+        const key = String(payload.key || "");
+        const parts = key.split(":");
+        const kind = parts[0];
+        let gArmory = [];
+        try { gArmory = JSON.parse(localStorage.getItem(`cc_gang_armory_list_${me.gangName}`) || "[]"); } catch {}
+        if (!Array.isArray(gArmory)) gArmory = [];
+
+        let itemName = "";
+        let catLabel = "";
+        let slot = "";
+        let id = parts[1] || "";
+        let patch = null;
+
+        if (kind === "tool") {
+          if ((me.inventory?.[id] || 0) < 1) return showToast("Werkzeug nicht im Inventar!", "err");
+          itemName = TOOLS[id]?.name || id;
+          catLabel = "Werkzeug";
+          patch = { inventory: { ...(me.inventory || {}), [id]: me.inventory[id] - 1 } };
+        } else if (kind === "med") {
+          if ((me.meds?.[id] || 0) < 1) return showToast("Medizin nicht im Inventar!", "err");
+          itemName = MEDS[id]?.name || id;
+          catLabel = "Medizin";
+          patch = { meds: { ...(me.meds || {}), [id]: me.meds[id] - 1 } };
+        } else if (kind === "drug") {
+          if ((me.drugs?.[id] || 0) < 1) return showToast("Droge nicht im Inventar!", "err");
+          itemName = DRUGS[id]?.name || id;
+          catLabel = "Droge";
+          patch = { drugs: { ...(me.drugs || {}), [id]: me.drugs[id] - 1 } };
+        } else if (kind === "gear") {
+          slot = parts[1] || "";
+          id = parts[2] || "";
+          const list = me.ownedGear?.[slot] || [];
+          if (!list.includes(id) || me.loadout?.[slot] === id) return showToast("Lege das Item erst ab (Schrank)!", "err");
+          itemName = id;
+          catLabel = `Ausrüstung (${slot})`;
+          patch = { ownedGear: { ...(me.ownedGear || {}), [slot]: list.filter((x) => x !== id) } };
         } else {
-          if ((armory[id] || 0) < 1) return showToast("Nicht in der Gang-Waffenkammer!", "err");
-          armory[id] -= 1;
-          localStorage.setItem(`cc_gang_armory_${me.gangName}`, JSON.stringify(armory));
-          if (kind === "drug") {
-            await updatePlayer(me.uid, { drugs: { ...(me.drugs || {}), [id]: (me.drugs?.[id] || 0) + 1 } });
-          } else if (kind === "gear") {
-            const list = me.ownedGear?.[slot] || [];
-            await updatePlayer(me.uid, { ownedGear: { ...(me.ownedGear || {}), [slot]: [...new Set([...list, id])] } });
-          }
-          showToast(`📦 1× ${id} aus Gang-Waffenkammer genommen!`, "ok");
+          return;
         }
+
+        const existing = gArmory.find((x) => x.uid === key);
+        if (existing) existing.qty = (existing.qty || 1) + 1;
+        else gArmory.push({ uid: key, name: itemName, catLabel, qty: 1, kind, slot, id });
+
+        localStorage.setItem(`cc_gang_armory_list_${me.gangName}`, JSON.stringify(gArmory));
+        await updatePlayer(me.uid, patch);
+        playSound("click");
+        showToast(`📦 1× ${itemName} ins Clan-Inventar gelegt!`, "ok");
+        renderTornHub({ getState, showToast, force: true });
+      } else if (act === "clan_inv_wd") {
+        const uid = String(payload.uid || "");
+        let gArmory = [];
+        try { gArmory = JSON.parse(localStorage.getItem(`cc_gang_armory_list_${me.gangName}`) || "[]"); } catch {}
+        if (!Array.isArray(gArmory)) gArmory = [];
+        const idx = gArmory.findIndex((x) => x.uid === uid && (x.qty || 0) >= 1);
+        if (idx === -1) return showToast("Nicht im Clan-Inventar!", "err");
+        const entry = gArmory[idx];
+        entry.qty -= 1;
+        if (entry.qty <= 0) gArmory.splice(idx, 1);
+        localStorage.setItem(`cc_gang_armory_list_${me.gangName}`, JSON.stringify(gArmory));
+
+        if (entry.kind === "tool") {
+          await updatePlayer(me.uid, { inventory: { ...(me.inventory || {}), [entry.id]: (me.inventory?.[entry.id] || 0) + 1 } });
+        } else if (entry.kind === "med") {
+          await updatePlayer(me.uid, { meds: { ...(me.meds || {}), [entry.id]: (me.meds?.[entry.id] || 0) + 1 } });
+        } else if (entry.kind === "drug") {
+          await updatePlayer(me.uid, { drugs: { ...(me.drugs || {}), [entry.id]: (me.drugs?.[entry.id] || 0) + 1 } });
+        } else if (entry.kind === "gear") {
+          const list = me.ownedGear?.[entry.slot] || [];
+          await updatePlayer(me.uid, { ownedGear: { ...(me.ownedGear || {}), [entry.slot]: [...new Set([...list, entry.id])] } });
+        }
+        playSound("click");
+        showToast(`📦 1× ${entry.name} aus Clan-Inventar genommen!`, "ok");
         renderTornHub({ getState, showToast, force: true });
       }
     };

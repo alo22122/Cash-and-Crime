@@ -26,7 +26,7 @@ export const HOUSE_ROOMS = [
   { id: "irrigation", name: "💧 Auto-Bewässerung", cost: 65000, desc: "+25% Ertrag in der Plantage" },
   { id: "druglab", name: "🧪 Drogen-Labor", cost: 40000, desc: "Schaltet High-End Drogen-Rezepte frei" },
   { id: "armory", name: "🔫 Waffen-Kammer", cost: 30000, desc: "+10% Kampfkraft durch Pflege" },
-  { id: "airstrip", name: "✈️ Privat-Landebahn", cost: 250000, desc: "Gratis Flüge & -35% Flugzeit" }
+  { id: "airstrip", name: "✈️ Privat-Landebahn", cost: 250000, desc: "-50% Flugkosten & -35% Flugzeit" }
 ];
 
 export const DRUG_RECIPES = [
@@ -47,7 +47,7 @@ export const COMPANIES = {
 
 export function getHouseMaxEnergy(me) {
   const tier = HOUSING_TIERS.find((h) => h.id === (me?.housing || "basement")) || HOUSING_TIERS[0];
-  return tier.maxEnergy + (me?.gangUpgrades?.energy ? 10 : 0);
+  return tier.maxEnergy + (me?.gangUpgrades?.energy ? 5 : 0);
 }
 
 export function renderFactionsAndEmpireView({
@@ -108,77 +108,132 @@ export function renderFactionsAndEmpireView({
     </div>
 
     <div class="card">
-      <h4>🏴‍☠️ Eigene Gang, Kasse &amp; Team-Zentrale</h4>
-      <p class="subtitle">Aktuelle Gang: <strong style="color:${me.gangColor || "#f5c451"}">${me.gangName || "Keine Gang"}</strong></p>
+      <h4>🏴‍☠️ Clan-Hauptquartier &amp; Verwaltung</h4>
+      <p class="subtitle">Aktueller Clan: <strong style="color:${me.gangColor || "#f5c451"}">${me.gangName || "Kein Clan"}</strong></p>
       ${me.gangName
         ? (() => {
-            let gMeta = { level: 1, xp: 0 };
-            try { gMeta = JSON.parse(localStorage.getItem(`cc_gang_meta_${me.gangName}`) || "null") || { level: 1, xp: 0 }; } catch {}
+            let gMeta = { level: 1, xp: 0, perks: {} };
+            try { gMeta = JSON.parse(localStorage.getItem(`cc_gang_meta_${me.gangName}`) || "null") || { level: 1, xp: 0, perks: {} }; } catch {}
+            gMeta.perks = gMeta.perks || {};
             const gNextXp = gMeta.level * 250;
             const gPct = Math.min(100, Math.round((gMeta.xp / gNextXp) * 100));
-            let raidState = { hp: 1000, maxHp: 1000 };
-            try { raidState = JSON.parse(localStorage.getItem(`cc_gang_raid_${me.gangName}`) || "null") || { hp: 1000, maxHp: 1000 }; } catch {}
-            const raidPct = Math.max(0, Math.min(100, Math.round((raidState.hp / raidState.maxHp) * 100)));
             let gChat = [];
             try { gChat = JSON.parse(localStorage.getItem(`cc_gang_chat_${me.gangName}`) || "[]"); } catch {}
-            let gArmory = {};
-            try { gArmory = JSON.parse(localStorage.getItem(`cc_gang_armory_${me.gangName}`) || "{}"); } catch {}
+            let gArmory = [];
+            try {
+              const raw = JSON.parse(localStorage.getItem(`cc_gang_armory_list_${me.gangName}`) || "[]");
+              gArmory = Array.isArray(raw) ? raw : [];
+            } catch {}
+
+            const clanMembers = Object.values(players || {}).filter((p) => p.gangName === me.gangName);
+
+            // Sammle alle einlagerbaren Items aus dem eigenen Inventar (Tools, Meds, Drogen, abgelegte Waffen/Rüstung)
+            const depositable = [];
+            for (const [id, qty] of Object.entries(me.inventory || {})) {
+              if (qty > 0) depositable.push({ key: `tool:${id}`, label: `🛠️ ${id} (${qty}×)` });
+            }
+            for (const [id, qty] of Object.entries(me.meds || {})) {
+              if (qty > 0) depositable.push({ key: `med:${id}`, label: `💊 ${id} (${qty}×)` });
+            }
+            for (const [id, qty] of Object.entries(me.drugs || {})) {
+              if (qty > 0) depositable.push({ key: `drug:${id}`, label: `🌿 ${id} (${qty}×)` });
+            }
+            for (const slot of ["primary", "melee", "body", "helmet"]) {
+              for (const id of (me.ownedGear?.[slot] || [])) {
+                if (me.loadout?.[slot] !== id) depositable.push({ key: `gear:${slot}:${id}`, label: `🔫 ${id} (${slot})` });
+              }
+            }
+
+            const CLAN_PERKS = [
+              { id: "smuggle", name: "✈️ Schmuggel-Netzwerk (+10% Schmuggel-Gewinn)", cost: 15000 },
+              { id: "medic", name: "🚑 Krankenwagen-Pakt (-20% Krankenhaus-Zeit)", cost: 20000 },
+              { id: "tax", name: "💼 Steuer-Oase (-5% Markt/Wäsche-Gebühr)", cost: 30000 }
+            ];
 
             return `
               <div style="margin:8px 0;padding:8px 10px;border-radius:4px;background:#0d1016;border:1px solid #262d3b">
                 <div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px">
-                  <strong>⭐ Gang-Level ${gMeta.level} (+${(gMeta.level - 1) * 5}% Team-Bonus)</strong>
-                  <span class="mono">${gMeta.xp} / ${gNextXp} Gang-XP</span>
+                  <strong>⭐ Clan-Level ${gMeta.level} (+${(gMeta.level - 1) * 5}% Team-Bonus)</strong>
+                  <span class="mono">${gMeta.xp} / ${gNextXp} Clan-XP</span>
                 </div>
                 <div class="hud-bar"><div class="hud-bar-fill" style="width:${gPct}%;background:#f5c451"></div></div>
               </div>
 
               <div class="btn-row" style="margin-bottom:0.6rem;">
-                <button class="btn btn-primary btn-sm" id="btn-gang-donate">10.000 € in Gang-Kasse</button>
-                <button class="btn btn-primary btn-sm" id="btn-gang-donate-big">100.000 € in Gang-Kasse</button>
+                <button class="btn btn-primary btn-sm" id="btn-gang-donate">1.000 € einzahlen</button>
+                <button class="btn btn-primary btn-sm" id="btn-gang-donate-big">10.000 € einzahlen</button>
                 <button class="btn btn-gold btn-sm" id="btn-gang-oc">🔫 Organized Crime (-10 Nerve)</button>
-                <button class="btn btn-ghost btn-sm" id="btn-gang-upg-energy" ${(me.gangUpgrades?.energy) ? "disabled" : ""}>+10 Max-Energy (15.000 €)</button>
-                <button class="btn btn-ghost btn-sm" id="btn-gang-upg-crime" ${(me.gangUpgrades?.crime) ? "disabled" : ""}>+15% Crime-Beute (25.000 €)</button>
-                <button class="btn btn-ghost btn-sm" id="btn-gang-upg-combat" ${(me.gangUpgrades?.combat) ? "disabled" : ""}>+15% Clan-Kampf (40.000 €)</button>
+                <button class="btn btn-ghost btn-sm" id="btn-gang-upg-energy" ${(me.gangUpgrades?.energy) ? "disabled" : ""}>+5 Max-Energy (25.000 €)</button>
+                <button class="btn btn-ghost btn-sm" id="btn-gang-upg-crime" ${(me.gangUpgrades?.crime) ? "disabled" : ""}>+8% Crime-Beute (35.000 €)</button>
+                <button class="btn btn-ghost btn-sm" id="btn-gang-upg-combat" ${(me.gangUpgrades?.combat) ? "disabled" : ""}>+8% Clan-Kampf (50.000 €)</button>
                 <button class="btn btn-danger btn-sm" id="btn-leave-gang">Verlassen</button>
               </div>
-              <p class="subtitle">Gang-Kasse: <strong>${(me.gangBank || 0).toLocaleString("de-DE")} €</strong></p>
+              <p class="subtitle">Clan-Kasse: <strong>${(me.gangBank || 0).toLocaleString("de-DE")} €</strong></p>
 
               <div class="two-col" style="margin-top:0.75rem;gap:0.75rem">
                 <div style="padding:0.65rem;border-radius:5px;background:#0d1016;border:1px solid #262d3b">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-                    <strong>🏰 Gang-Boss-Raid: Kartell-Festung</strong>
-                    <span class="badge">${raidState.hp}/${raidState.maxHp} HP</span>
-                  </div>
-                  <div class="hud-bar" style="margin-bottom:8px"><div class="hud-bar-fill" style="width:${raidPct}%;background:#ef4444"></div></div>
-                  <div class="btn-row">
-                    <button class="btn btn-danger btn-sm" id="btn-gang-boss-attack">⚔️ Gemeinsam angreifen (-10 En)</button>
-                    <button class="btn btn-gold btn-sm" id="btn-gang-plantation">🌿 Gang-Plantage ernten (-4 En)</button>
+                  <strong>👥 Clan-Mitglieder (${clanMembers.length})</strong>
+                  <div class="list-grid" style="margin-top:6px;max-height:150px;overflow-y:auto">
+                    ${clanMembers.map((m) => `
+                      <div class="list-item" style="padding:4px 8px !important">
+                        <span><strong>${m.name}</strong> (Lvl ${m.level || 1})</span>
+                        <span class="badge">🔥 ${m.gangWarPoints || 0} Pkt</span>
+                      </div>
+                    `).join("")}
                   </div>
                 </div>
 
                 <div style="padding:0.65rem;border-radius:5px;background:#0d1016;border:1px solid #262d3b">
-                  <strong>📦 Gang-Waffenkammer (Teilen):</strong>
-                  <div class="btn-row" style="margin-top:6px">
-                    <button class="btn btn-ghost btn-sm btn-clan-item-dep" data-item="lockpick">+1 Dietrich</button>
-                    <button class="btn btn-ghost btn-sm btn-clan-item-wd" data-item="lockpick">Dietrich (${me.gangVaultItems?.lockpick || 0}×)</button>
-                    <button class="btn btn-ghost btn-sm btn-clan-item-dep" data-item="hackKit">+1 Hack-Kit</button>
-                    <button class="btn btn-ghost btn-sm btn-clan-item-wd" data-item="hackKit">Hack-Kit (${me.gangVaultItems?.hackKit || 0}×)</button>
-                    <button class="btn btn-ghost btn-sm btn-armory-dep" data-kind="drug" data-id="xanax">+1 Xanax</button>
-                    <button class="btn btn-ghost btn-sm btn-armory-wd" data-kind="drug" data-id="xanax">Xanax (${gArmory.xanax || 0}×)</button>
-                    <button class="btn btn-ghost btn-sm btn-armory-dep" data-kind="gear" data-slot="primary" data-id="ak47">+1 AK-47</button>
-                    <button class="btn btn-ghost btn-sm btn-armory-wd" data-kind="gear" data-slot="primary" data-id="ak47">AK-47 (${gArmory.ak47 || 0}×)</button>
+                  <strong>🧬 Clan-Forschung &amp; Perks</strong>
+                  <div class="list-grid" style="margin-top:6px">
+                    ${CLAN_PERKS.map((pk) => {
+                      const has = Boolean(gMeta.perks[pk.id]);
+                      return `
+                        <div class="list-item" style="padding:4px 8px !important">
+                          <span style="font-size:0.8rem">${pk.name}</span>
+                          <button class="btn ${has ? "btn-ghost" : "btn-primary"} btn-sm btn-clan-perk" data-perk="${pk.id}" data-cost="${pk.cost}" ${has ? "disabled" : ""}>
+                            ${has ? "✓ Aktiv" : `${pk.cost.toLocaleString("de-DE")} €`}
+                          </button>
+                        </div>
+                      `;
+                    }).join("")}
                   </div>
                 </div>
               </div>
 
               <div style="margin-top:0.75rem;padding:0.65rem;border-radius:5px;background:#0d1016;border:1px solid #262d3b">
-                <strong>💬 Interner Gang-Chat (${me.gangName})</strong>
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+                  <strong>📦 Clan-Inventar (Wie dein normales Inventar)</strong>
+                  <div class="btn-row">
+                    <select id="clan-inv-dep-sel" style="min-width:170px">
+                      ${depositable.length ? depositable.map((d) => `<option value="${d.key}">${d.label}</option>`).join("") : `<option value="">Keine Items zum Einlagern</option>`}
+                    </select>
+                    <button class="btn btn-primary btn-sm" id="btn-clan-inv-dep" ${depositable.length ? "" : "disabled"}>Einlagern</button>
+                  </div>
+                </div>
+                <div class="inv-list" style="max-height:180px;overflow-y:auto">
+                  ${gArmory.length ? gArmory.map((it) => `
+                    <div class="inv-row" style="padding:6px 10px !important">
+                      <div class="inv-row-main">
+                        <div class="inv-row-title">
+                          <strong>${it.name}</strong>
+                          <span class="badge">${it.catLabel}</span>
+                          <span class="badge" style="color:#f5c451">${it.qty}×</span>
+                        </div>
+                      </div>
+                      <button class="btn btn-gold btn-sm btn-clan-inv-wd" data-uid="${it.uid}">Nehmen (1×)</button>
+                    </div>
+                  `).join("") : `<p class="muted" style="font-size:0.82rem">Das Clan-Inventar ist noch leer. Lagere oben Werkzeuge, Medizin, Drogen oder Waffen ein!</p>`}
+                </div>
+              </div>
+
+              <div style="margin-top:0.75rem;padding:0.65rem;border-radius:5px;background:#0d1016;border:1px solid #262d3b">
+                <strong>💬 Interner Clan-Chat (${me.gangName})</strong>
                 <div style="max-height:110px;overflow-y:auto;margin:6px 0;font-size:0.82rem;display:flex;flex-direction:column;gap:3px">
-                  ${gChat.length ? gChat.slice(0, 8).map((c) => `<div><strong style="color:${me.gangColor || "#f5c451"}">${c.name}:</strong> ${c.text}</div>`).join("") : `<span class="muted">Noch keine Gang-Nachrichten.</span>`}
+                  ${gChat.length ? gChat.slice(0, 8).map((c) => `<div><strong style="color:${me.gangColor || "#f5c451"}">${c.name}:</strong> ${c.text}</div>`).join("") : `<span class="muted">Noch keine Clan-Nachrichten.</span>`}
                 </div>
                 <div class="btn-row">
-                  <input id="gang-chat-inp" type="text" maxlength="120" placeholder="Nachricht an deine Gang..." style="flex:1;min-width:160px" />
+                  <input id="gang-chat-inp" type="text" maxlength="120" placeholder="Nachricht an deinen Clan..." style="flex:1;min-width:160px" />
                   <button class="btn btn-primary btn-sm" id="btn-gang-chat-send">Senden</button>
                 </div>
               </div>
@@ -186,9 +241,9 @@ export function renderFactionsAndEmpireView({
           })()
         : `
           <div class="btn-row" style="margin-top:0.5rem;">
-            <input id="new-gang-name" type="text" maxlength="20" placeholder="Gang-Name" style="flex:1;min-width:160px;" />
+            <input id="new-gang-name" type="text" maxlength="20" placeholder="Clan-Name" style="flex:1;min-width:160px;" />
             <select id="new-gang-color">${GANG_COLORS.map((c) => `<option value="${c.hex}">${c.name}</option>`).join("")}</select>
-            <button class="btn btn-primary btn-sm" id="btn-create-gang">Gang gründen (1.000 € · ab Lvl 4)</button>
+            <button class="btn btn-primary btn-sm" id="btn-create-gang">Clan gründen (1.000 € · ab Lvl 4)</button>
           </div>
         `}
       ${existingGangs.length > 0 ? `
@@ -339,12 +394,12 @@ export function renderFactionsAndEmpireView({
     if (name) onCreateGang(name, color);
   });
   container.querySelector("#btn-leave-gang")?.addEventListener("click", () => onLeaveGang());
-  container.querySelector("#btn-gang-donate")?.addEventListener("click", () => onGangDonate(10000));
-  container.querySelector("#btn-gang-donate-big")?.addEventListener("click", () => onGangDonate(100000));
+  container.querySelector("#btn-gang-donate")?.addEventListener("click", () => onGangDonate(1000));
+  container.querySelector("#btn-gang-donate-big")?.addEventListener("click", () => onGangDonate(10000));
   container.querySelector("#btn-gang-oc")?.addEventListener("click", () => onStartOrganizedCrime());
-  container.querySelector("#btn-gang-upg-energy")?.addEventListener("click", () => onBuyGangUpgrade("energy", 15000));
-  container.querySelector("#btn-gang-upg-crime")?.addEventListener("click", () => onBuyGangUpgrade("crime", 25000));
-  container.querySelector("#btn-gang-upg-combat")?.addEventListener("click", () => onBuyGangUpgrade("combat", 40000));
+  container.querySelector("#btn-gang-upg-energy")?.addEventListener("click", () => onBuyGangUpgrade("energy", 25000));
+  container.querySelector("#btn-gang-upg-crime")?.addEventListener("click", () => onBuyGangUpgrade("crime", 35000));
+  container.querySelector("#btn-gang-upg-combat")?.addEventListener("click", () => onBuyGangUpgrade("combat", 50000));
   container.querySelectorAll(".btn-clan-item-dep").forEach((b) => b.addEventListener("click", () => onGangDonate(0, b.dataset.item, 1)));
   container.querySelectorAll(".btn-clan-item-wd").forEach((b) => b.addEventListener("click", () => onGangDonate(0, b.dataset.item, -1)));
   container.querySelectorAll(".btn-join-gang").forEach((b) => b.addEventListener("click", () => onJoinGang(b.dataset.name, b.dataset.color)));
@@ -388,13 +443,15 @@ export function renderFactionsAndEmpireView({
     });
   });
 
-  container.querySelector("#btn-gang-boss-attack")?.addEventListener("click", () => window.__ccGangAction?.("boss_attack"));
-  container.querySelector("#btn-gang-plantation")?.addEventListener("click", () => window.__ccGangAction?.("gang_plant"));
-  container.querySelectorAll(".btn-armory-dep").forEach((b) => {
-    b.addEventListener("click", () => window.__ccGangAction?.("armory_dep", { kind: b.dataset.kind, slot: b.dataset.slot, id: b.dataset.id }));
+  container.querySelectorAll(".btn-clan-perk").forEach((b) => {
+    b.addEventListener("click", () => window.__ccGangAction?.("buy_perk", { perkId: b.dataset.perk, cost: Number(b.dataset.cost || 0) }));
   });
-  container.querySelectorAll(".btn-armory-wd").forEach((b) => {
-    b.addEventListener("click", () => window.__ccGangAction?.("armory_wd", { kind: b.dataset.kind, slot: b.dataset.slot, id: b.dataset.id }));
+  container.querySelector("#btn-clan-inv-dep")?.addEventListener("click", () => {
+    const key = container.querySelector("#clan-inv-dep-sel")?.value;
+    if (key) window.__ccGangAction?.("clan_inv_dep", { key });
+  });
+  container.querySelectorAll(".btn-clan-inv-wd").forEach((b) => {
+    b.addEventListener("click", () => window.__ccGangAction?.("clan_inv_wd", { uid: b.dataset.uid }));
   });
   container.querySelector("#btn-gang-chat-send")?.addEventListener("click", () => {
     const inp = container.querySelector("#gang-chat-inp");

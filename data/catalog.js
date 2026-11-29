@@ -182,7 +182,7 @@ export const DRUGS = {
   weed: { id: "weed", name: "Gras", cost: 180, gymBoost: 1.15, happyGain: 120, addiction: 4, odChance: 0.01 },
   speed: { id: "speed", name: "Speed", cost: 520, gymBoost: 1.35, happyGain: 250, addiction: 10, odChance: 0.04 },
   coke: { id: "coke", name: "Koks", cost: 1250, gymBoost: 1.6, happyGain: 450, addiction: 16, odChance: 0.07 },
-  xanax: { id: "xanax", name: "Xanax", cost: 2400, gymBoost: 2.0, happyGain: 700, addiction: 22, odChance: 0.1 },
+  xanax: { id: "xanax", name: "Xanax", cost: 2400, gymBoost: 2.0, happyGain: 700, addiction: 22, odChance: 0.14 },
   ecstasy: { id: "ecstasy", name: "Ecstasy", cost: 900, gymBoost: 1.45, happyGain: 900, addiction: 12, odChance: 0.05 }
 };
 
