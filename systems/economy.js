@@ -215,7 +215,7 @@ export function renderEconomyView({
   // 6. Krypto-Mining
   if (showResources) {
   const coins = Number((me.cryptoCoins || 0).toFixed(2));
-  const coinRate = 120;
+  const coinRate = 45;
   html += `
     <div class="card">
       <h4>₿ Krypto-Mining (Kurs: ${coinRate} € / Coin)</h4>

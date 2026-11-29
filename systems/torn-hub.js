@@ -1,13 +1,13 @@
 // Zentraler Hub für alle 16 Torn-Imperium-Systeme
 import { updatePlayer, addEvent, resetDemoState, createMarketListing } from "../firebase-service.js";
 import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, AMMO_TYPES, WEAPON_MODS, WEAPON_RARITIES, MEDS, DRUGS, HAPPY_ITEMS, COUNTRIES } from "../data/catalog.js?v=24";
-import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp, getCrimeMinigameMode, isJailed, getJailRemainingSec } from "./crimes.js?v=30";
-import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=32";
-import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=34";
+import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp, getCrimeMinigameMode, isJailed, getJailRemainingSec } from "./crimes.js?v=38";
+import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=38";
+import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=38";
 import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js?v=30";
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
-import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=36";
-import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js?v=33";
+import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=38";
+import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js?v=38";
 import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET, getCasinoJackpot, addCasinoJackpot, resetCasinoJackpot } from "./casino.js?v=29";
 import { renderSocialView } from "./social.js";
 import { renderAdminView } from "./admin.js";
@@ -722,7 +722,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
           difficulty: 2,
           mode: "timing",
           onSuccess: async () => {
-            const cashGain = 2500 + Math.floor(Math.random() * 3500);
+            const cashGain = 900 + Math.floor(Math.random() * 1300);
             const drugs = { ...(me.drugs || {}), coke: (me.drugs?.coke || 0) + 1 };
             const intermediates = { ...(me.intermediates || {}), steelPlates: (me.intermediates?.steelPlates || 0) + 2 };
             playSound("win");
@@ -909,7 +909,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
           patch.drugs = { ...(me.drugs || {}), xanax: (me.drugs?.xanax || 0) + 2 };
           msg = `📦 Kiste geöffnet: 2× Xanax gefunden!`;
         } else {
-          const cashBonus = 8000 + Math.floor(Math.random() * 12000);
+          const cashBonus = 2500 + Math.floor(Math.random() * 4000);
           patch.cash = (me.cash || 0) + cashBonus;
           msg = `📦 Kiste geöffnet: +${cashBonus.toLocaleString("de-DE")} € Schwarzgeld-Bündel!`;
         }
@@ -1166,9 +1166,9 @@ export function renderTornHub({ getState, showToast, force = false }) {
   } else if (activeSub === "mega_heists") {
     const heistCd = Math.max(0, Math.ceil(((me.megaHeistCooldownUntil || 0) - Date.now()) / 1000));
     const megaList = [
-      { id: "mh_casino", name: "🎰 Casino-Tresor Coup", nerve: 12, diff: 2, jailSec: 120, req: ["getawayCar"], minPay: 120000, maxPay: 280000, desc: "Knacke den VIP-Tresorraum der Hafen-Insel." },
-      { id: "mh_museum", name: "🖼️ Staatsmuseum-Raub", nerve: 15, diff: 2, jailSec: 180, req: ["getawayCar", "hackKit"], minPay: 380000, maxPay: 850000, desc: "Deaktiviere Laser & stiehl unbezahlbare Meisterwerke." },
-      { id: "mh_goldtrain", name: "🚂 Zentralbank-Goldzug", nerve: 20, diff: 3, jailSec: 240, req: ["getawayCar", "hackKit", "explosivePack"], minPay: 1200000, maxPay: 2800000, desc: "Der ultimative Millionen-Coup! Hohes Haft-Risiko (4 Min. Knast)." }
+      { id: "mh_casino", name: "🎰 Casino-Tresor Coup", nerve: 12, diff: 2, jailSec: 120, req: ["getawayCar"], minPay: 18000, maxPay: 42000, desc: "Knacke den VIP-Tresorraum der Hafen-Insel." },
+      { id: "mh_museum", name: "🖼️ Staatsmuseum-Raub", nerve: 15, diff: 2, jailSec: 180, req: ["getawayCar", "hackKit"], minPay: 45000, maxPay: 95000, desc: "Deaktiviere Laser & stiehl unbezahlbare Meisterwerke." },
+      { id: "mh_goldtrain", name: "🚂 Zentralbank-Goldzug", nerve: 20, diff: 3, jailSec: 240, req: ["getawayCar", "hackKit", "explosivePack"], minPay: 110000, maxPay: 240000, desc: "Der ultimative Coup! Hohes Haft-Risiko (4 Min. Knast)." }
     ];
     container.innerHTML = `
       <div class="how-to-box">
@@ -1451,7 +1451,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
       },
       onSellCrypto: async () => {
         const coins = me.cryptoCoins || 0;
-        const cashGain = Math.round(coins * 120);
+        const cashGain = Math.round(coins * 45);
         if (cashGain <= 0) return;
         await updatePlayer(me.uid, { cryptoCoins: 0, cash: (me.cash || 0) + cashGain });
         showToast(`Coins für +${cashGain.toLocaleString("de-DE")} € verkauft!`, "ok");
@@ -2564,7 +2564,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
         const hasHacker = Boolean(lobby.roles?.hacker);
         const hasDemo = Boolean(lobby.roles?.demo);
         const hasGunner = Boolean(lobby.roles?.gunner);
-        const basePool = 12000 + Math.floor(Math.random() * 13000) + (hasDemo ? 3000 : 0);
+        const basePool = 4500 + Math.floor(Math.random() * 5000) + (hasDemo ? 1200 : 0);
         const totalPool = Math.round(basePool * (hasHacker ? 1.2 : 1.0));
         const uniqueUids = [...new Set(entries.map(([, v]) => v.uid))];
         const share = Math.round(totalPool / uniqueUids.length);

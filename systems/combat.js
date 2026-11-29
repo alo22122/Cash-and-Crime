@@ -25,10 +25,10 @@ export const GYMS = [
 ];
 
 export const NPC_BOSSES = [
-  { id: "npc_thug", name: "Straßen-Schläger", level: 2, power: 95, hp: 90, reward: 1200, xp: 35 },
-  { id: "npc_enforcer", name: "Kartell-Vollstrecker", level: 6, power: 240, hp: 140, reward: 6500, xp: 80 },
-  { id: "npc_merc", name: "Cyber-Söldner", level: 12, power: 620, hp: 220, reward: 32000, xp: 180 },
-  { id: "npc_don", name: "Syndikat-Pate (Boss)", level: 20, power: 1600, hp: 360, reward: 185000, xp: 420 }
+  { id: "npc_thug", name: "Straßen-Schläger", level: 2, power: 95, hp: 90, reward: 350, xp: 30 },
+  { id: "npc_enforcer", name: "Kartell-Vollstrecker", level: 6, power: 240, hp: 140, reward: 1600, xp: 70 },
+  { id: "npc_merc", name: "Cyber-Söldner", level: 12, power: 620, hp: 220, reward: 6500, xp: 150 },
+  { id: "npc_don", name: "Syndikat-Pate (Boss)", level: 20, power: 1600, hp: 360, reward: 28000, xp: 340 }
 ];
 
 export const DRUG_COOLDOWN_MS = 12 * 60 * 1000;

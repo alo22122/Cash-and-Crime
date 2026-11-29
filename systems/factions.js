@@ -38,11 +38,11 @@ export const DRUG_RECIPES = [
 ];
 
 export const COMPANIES = {
-  workshop: { id: "workshop", name: "Werkstatt", cost: 25000, baseIncome: 1200 },
-  tech_startup: { id: "tech_startup", name: "Tech-Startup", cost: 180000, baseIncome: 6800 },
-  pharma_lab: { id: "pharma_lab", name: "Pharma-Konzern", cost: 850000, baseIncome: 28000 },
-  casino_club: { id: "casino_club", name: "VIP Casino-Club", cost: 3500000, baseIncome: 110000 },
-  oil_empire: { id: "oil_empire", name: "Öl-Imperium", cost: 12000000, baseIncome: 380000 }
+  workshop: { id: "workshop", name: "Werkstatt", cost: 25000, baseIncome: 280 },
+  tech_startup: { id: "tech_startup", name: "Tech-Startup", cost: 180000, baseIncome: 1200 },
+  pharma_lab: { id: "pharma_lab", name: "Pharma-Konzern", cost: 850000, baseIncome: 4500 },
+  casino_club: { id: "casino_club", name: "VIP Casino-Club", cost: 3500000, baseIncome: 15000 },
+  oil_empire: { id: "oil_empire", name: "Öl-Imperium", cost: 12000000, baseIncome: 45000 }
 };
 
 export function getHouseMaxEnergy(me) {

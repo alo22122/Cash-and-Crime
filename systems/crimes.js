@@ -167,12 +167,12 @@ export function renderCrimesView({ container, me, players, onExecuteCrime, onPay
       <div class="crime-item ${locked ? "disabled" : ""}">
         <div class="crime-top">
           <strong>${c.name}</strong>
-          <span class="badge">${c.minCash.toLocaleString("de-DE")}–${c.maxCash.toLocaleString("de-DE")} €</span>
+          <span class="badge">${Math.max(10, Math.round(c.minCash * 0.4)).toLocaleString("de-DE")}–${Math.max(20, Math.round(c.maxCash * 0.4)).toLocaleString("de-DE")} €</span>
         </div>
         <div class="crime-meta">
           <span class="${hasLevel ? "ok" : "err"}">${hasLevel ? `Lvl ${reqLvl}` : `🔒 Ab Lvl ${reqLvl}`}</span>
           <span>-${nerveCost} Nerve</span>
-          <span>+${c.xp} XP</span>
+          <span>+${Math.max(4, Math.round(c.xp * 0.65))} XP</span>
           <span>+${c.heat} Heat</span>
         </div>
         <div class="crime-req">
@@ -240,9 +240,12 @@ export function resolveCrimeExecution(me, crimeId) {
     };
   }
 
-  const dirtyGain = Math.round(crime.minCash + Math.random() * (crime.maxCash - crime.minCash));
+  const minC = Math.max(10, Math.round(crime.minCash * 0.4));
+  const maxC = Math.max(20, Math.round(crime.maxCash * 0.4));
+  const dirtyGain = Math.round(minC + Math.random() * (maxC - minC));
+  const xpGain = Math.max(4, Math.round(crime.xp * 0.65));
   let lootDropped = null;
-  if (crime.loot && Math.random() < 0.35) {
+  if (crime.loot && Math.random() < 0.25) {
     lootDropped = crime.loot;
   }
 
@@ -251,9 +254,9 @@ export function resolveCrimeExecution(me, crimeId) {
     cat: crime.cat,
     tool: crime.tool,
     dirtyGain,
-    xpGain: crime.xp,
+    xpGain,
     heatGain: crime.heat,
     lootDropped,
-    msg: `"${crime.name}" erfolgreich! +${dirtyGain.toLocaleString("de-DE")} € Schwarzgeld (+${crime.xp} XP)${lootDropped ? ` + Loot: ${LOOT_ITEMS[lootDropped].name}` : ""}`
+    msg: `"${crime.name}" erfolgreich! +${dirtyGain.toLocaleString("de-DE")} € (+${xpGain} XP)${lootDropped ? ` + Loot: ${LOOT_ITEMS[lootDropped].name}` : ""}`
   };
 }
