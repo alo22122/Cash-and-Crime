@@ -238,18 +238,18 @@ export function renderEconomyView({
 
   // 7. Schwarzmarkt-Drogen-Dealer (Hehler für gecraftete Drogen)
   if (showDealer) {
-  html += `<div class="card"><h4>💊 Schwarzmarkt-Drogen-Dealer (Eigene Drogen verkaufen)</h4><div class="crime-grid">`;
+  html += `<div class="card"><h4>💊 Schwarzmarkt-Drogen-Dealer (Spieler-Marktplatz empfohlen!)</h4><div class="crime-grid">`;
   for (const d of Object.values(DRUGS)) {
     const owned = me.drugs?.[d.id] || 0;
-    const npcPrice = Math.round(d.cost * 0.85);
+    const npcPrice = Math.max(10, Math.round(d.cost * 0.20));
     const mktPrice = Math.round(d.cost * 1.25);
     html += `
       <div class="crime-item">
         <div class="crime-top"><strong>${d.name}</strong><span class="badge">${owned}× im Vorrat</span></div>
-        <div class="crime-meta"><span>NPC-Dealer: ${npcPrice} €</span><span>Markt: ${mktPrice} €</span></div>
+        <div class="crime-meta"><span>NPC-Notverkauf (20%): ${npcPrice} €</span><span>Spieler-Markt: ${mktPrice} €</span></div>
         <div class="btn-row">
-          <button class="btn btn-primary btn-sm btn-sell-drug-npc" data-id="${d.id}" ${owned < 1 ? "disabled" : ""}>An Dealer (${npcPrice} €)</button>
-          <button class="btn btn-ghost btn-sm btn-sell-drug-mkt" data-id="${d.id}" ${owned < 1 ? "disabled" : ""}>Auf Markt (${mktPrice} €)</button>
+          <button class="btn btn-ghost btn-sm btn-sell-drug-npc" data-id="${d.id}" ${owned < 1 ? "disabled" : ""}>Notverkauf (${npcPrice} €)</button>
+          <button class="btn btn-gold btn-sm btn-sell-drug-mkt" data-id="${d.id}" ${owned < 1 ? "disabled" : ""}>💰 Auf Markt (${mktPrice} €)</button>
         </div>
       </div>
     `;
@@ -259,16 +259,17 @@ export function renderEconomyView({
 
   // 8. Hehler / Pfandhaus
   if (showResources) {
-  html += `<div class="card"><h4>💎 Hehler &amp; Pfandhaus (Diebesgut)</h4><div class="crime-grid">`;
+  html += `<div class="card"><h4>💎 Hehler &amp; Pfandhaus (25% Schrottpreis — Einschmelzen für Gold empfohlen!)</h4><div class="crime-grid">`;
   for (const item of Object.values(LOOT_ITEMS)) {
     const owned = me.loot?.[item.id] || 0;
+    const pawnVal = Math.max(15, Math.round(item.value * 0.25));
     html += `
       <div class="crime-item">
         <div class="crime-top"><strong>${item.name}</strong><span class="badge">${owned}×</span></div>
-        <div class="crime-meta"><span>Wert: ${item.value.toLocaleString("de-DE")} €</span>${item.meltGold ? `<span>Einschmelzen: +${item.meltGold}g Gold</span>` : ""}</div>
+        <div class="crime-meta"><span>Pfandhaus (25%): ${pawnVal.toLocaleString("de-DE")} €</span>${item.meltGold ? `<span>Einschmelzen: +${item.meltGold}g Gold</span>` : ""}</div>
         <div class="btn-row">
-          <button class="btn btn-primary btn-sm btn-sell-loot" data-id="${item.id}" ${owned < 1 ? "disabled" : ""}>Verkaufen</button>
-          ${item.meltGold ? `<button class="btn btn-ghost btn-sm btn-melt-loot" data-id="${item.id}" ${owned < 1 ? "disabled" : ""}>Einschmelzen</button>` : ""}
+          <button class="btn btn-ghost btn-sm btn-sell-loot" data-id="${item.id}" ${owned < 1 ? "disabled" : ""}>Notverkauf (${pawnVal} €)</button>
+          ${item.meltGold ? `<button class="btn btn-primary btn-sm btn-melt-loot" data-id="${item.id}" ${owned < 1 ? "disabled" : ""}>🔥 Einschmelzen</button>` : ""}
         </div>
       </div>
     `;

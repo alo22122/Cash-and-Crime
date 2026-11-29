@@ -2,7 +2,7 @@
 import { updatePlayer, addEvent, resetDemoState, createMarketListing } from "../firebase-service.js";
 import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, AMMO_TYPES, WEAPON_MODS, WEAPON_RARITIES, MEDS, DRUGS, HAPPY_ITEMS, COUNTRIES } from "../data/catalog.js?v=24";
 import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp, getCrimeMinigameMode, isJailed, getJailRemainingSec } from "./crimes.js?v=30";
-import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=30";
+import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=32";
 import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=30";
 import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js?v=30";
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
@@ -17,7 +17,7 @@ import { renderCityMapView, conquerDistrictForGang, sabotageDistrict, forceTakeo
 import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
 import { renderExtrasView } from "./extras.js";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
-import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=26";
+import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=32";
 import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
 import { renderCraftingTableView } from "./crafting.js?v=31";
 import { renderPlantationView, PLANT_STRAINS, getPotProgress, getQualityLabel, getWaterCooldownSec, MAX_WATER_PER_POT, stopPlantationTimer } from "./plantation.js?v=24";
@@ -818,6 +818,23 @@ export function renderTornHub({ getState, showToast, force = false }) {
         await createMarketListing({ sellerUid: me.uid, sellerName: me.name, itemKey: id, itemName: item.name, price });
         showToast(`${item.name} für $${price.toLocaleString()} auf dem Marktplatz inseriert!`, "ok");
       },
+      onSellItemMarket: async (kind, id) => {
+        const cfg = {
+          med: { bucket: "meds", def: MEDS[id], min: 50 },
+          drug: { bucket: "drugs", def: DRUGS[id], min: 100 },
+          tool: { bucket: "inventory", def: TOOLS[id], min: 25 },
+          resource: { bucket: "resources", def: RESOURCES[id], min: 20 },
+          intermediate: { bucket: "intermediates", def: INTERMEDIATES[id], min: 50 }
+        }[kind];
+        if (!cfg || (me[cfg.bucket]?.[id] || 0) < 1) return showToast("Item nicht im Inventar!", "err");
+        const baseVal = cfg.def?.cost || cfg.def?.basePrice || 100;
+        const price = Math.max(cfg.min, Math.round(baseVal * 1.25));
+        const nextBucket = { ...(me[cfg.bucket] || {}), [id]: me[cfg.bucket][id] - 1 };
+        playSound("coin");
+        await updatePlayer(me.uid, { [cfg.bucket]: nextBucket });
+        await createMarketListing({ sellerUid: me.uid, sellerName: me.name, itemKey: id, itemName: cfg.def?.name || id, price });
+        showToast(`${cfg.def?.name || id} für ${price.toLocaleString("de-DE")} € auf den Marktplatz gestellt!`, "ok");
+      },
       onUseMed: async (id) => {
         const m = MEDS[id];
         if (!m || (me.meds?.[id] || 0) < 1) return;
@@ -1341,10 +1358,10 @@ export function renderTornHub({ getState, showToast, force = false }) {
         const d = DRUGS[drugId];
         if (!d || (me.drugs?.[drugId] || 0) < 1) return;
         const drugs = { ...(me.drugs || {}), [drugId]: me.drugs[drugId] - 1 };
-        const price = Math.round(d.cost * 0.9);
+        const price = Math.max(10, Math.round(d.cost * 0.20));
         playSound("coin");
         await updatePlayer(me.uid, { drugs, cash: (me.cash || 0) + price });
-        showToast(`💊 ${d.name} an Dealer verkauft (+${price.toLocaleString("de-DE")} €)!`, "ok");
+        showToast(`💊 ${d.name} im Notverkauf an NPC-Dealer (+${price.toLocaleString("de-DE")} € · Tipp: Spieler-Marktplatz zahlt 6× mehr!)`, "warn");
       },
       onSellDrugMarket: async (drugId) => {
         const d = DRUGS[drugId];
@@ -1361,8 +1378,9 @@ export function renderTornHub({ getState, showToast, force = false }) {
         if ((me.loot?.[lootId] || 0) < 1) return;
         const loot = { ...(me.loot || {}) };
         loot[lootId] -= 1;
-        await updatePlayer(me.uid, { loot, cash: (me.cash || 0) + item.value });
-        showToast(`${item.name} für +${item.value} € verkauft!`, "ok");
+        const pawnVal = Math.max(15, Math.round(item.value * 0.25));
+        await updatePlayer(me.uid, { loot, cash: (me.cash || 0) + pawnVal });
+        showToast(`${item.name} im Pfandhaus für +${pawnVal.toLocaleString("de-DE")} € verkauft (25% Schrottpreis).`, "warn");
       },
       onMeltLoot: async (lootId) => {
         const item = LOOT_ITEMS[lootId];

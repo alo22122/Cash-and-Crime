@@ -85,6 +85,7 @@ export function renderNpcShopAndInventoryView({
   onEquipGear,
   onUnequipGear,
   onSellGearMarket,
+  onSellItemMarket,
   onUseMed,
   onUseDrug
 }) {
@@ -530,13 +531,26 @@ export function renderNpcShopAndInventoryView({
                 `;
               }
             } else if (it.kind === "med") {
-              actionsHtml = `<button class="btn btn-primary btn-sm btn-inv-use-med" data-id="${it.id}">Benutzen</button>`;
+              const mPrice = Math.max(50, Math.round((it.unitVal || 200) * 1.25));
+              actionsHtml = `
+                <button class="btn btn-primary btn-sm btn-inv-use-med" data-id="${it.id}">Benutzen</button>
+                <button class="btn btn-ghost btn-sm btn-sell-inv-market" data-kind="med" data-id="${it.id}">💰 Markt (${mPrice.toLocaleString("de-DE")} €)</button>
+              `;
             } else if (it.kind === "drug") {
-              actionsHtml = `<button class="btn btn-gold btn-sm btn-inv-use-drug" data-id="${it.id}">Nehmen</button>`;
+              const dPrice = Math.max(100, Math.round((it.unitVal || 400) * 1.25));
+              actionsHtml = `
+                <button class="btn btn-gold btn-sm btn-inv-use-drug" data-id="${it.id}">Nehmen</button>
+                <button class="btn btn-ghost btn-sm btn-sell-inv-market" data-kind="drug" data-id="${it.id}">💰 Markt (${dPrice.toLocaleString("de-DE")} €)</button>
+              `;
             } else if (it.kind === "booster") {
               actionsHtml = `
                 <button class="btn btn-gold btn-sm btn-use-booster" data-id="${it.id}" ${cdSec > 0 ? "disabled" : ""}>${cdSec > 0 ? `⏳ ${cdSec}s` : "Benutzen"}</button>
                 <button class="btn btn-ghost btn-sm btn-sell-booster" data-id="${it.id}">💰 Markt (${Math.round(it.unitVal * 1.4).toLocaleString("de-DE")} €)</button>
+              `;
+            } else if (it.kind === "tool" || it.kind === "resource" || it.kind === "intermediate") {
+              const iPrice = Math.max(25, Math.round((it.unitVal || 100) * 1.25));
+              actionsHtml = `
+                <button class="btn btn-ghost btn-sm btn-sell-inv-market" data-kind="${it.kind}" data-id="${it.id}">💰 Markt (${iPrice.toLocaleString("de-DE")} €)</button>
               `;
             }
 
@@ -576,7 +590,7 @@ export function renderNpcShopAndInventoryView({
   const rerender = () => renderNpcShopAndInventoryView({
     container, me, section,
     onBuyBooster, onUseBooster, onSellBoosterMarket, onBuyBasicGear,
-    onBuyShopMed, onBuyShopTool, onEquipGear, onUnequipGear, onSellGearMarket, onUseMed, onUseDrug
+    onBuyShopMed, onBuyShopTool, onEquipGear, onUnequipGear, onSellGearMarket, onSellItemMarket, onUseMed, onUseDrug
   });
 
   container.querySelectorAll(".shop-cat-btn").forEach((b) => {
@@ -624,6 +638,7 @@ export function renderNpcShopAndInventoryView({
   container.querySelectorAll(".btn-equip-owned").forEach((b) => b.addEventListener("click", () => onEquipGear && onEquipGear(b.dataset.slot, b.dataset.id)));
   container.querySelectorAll(".btn-unequip-slot").forEach((b) => b.addEventListener("click", () => onUnequipGear && onUnequipGear(b.dataset.slot)));
   container.querySelectorAll(".btn-sell-gear-market").forEach((b) => b.addEventListener("click", () => onSellGearMarket && onSellGearMarket(b.dataset.slot, b.dataset.id)));
+  container.querySelectorAll(".btn-sell-inv-market").forEach((b) => b.addEventListener("click", () => onSellItemMarket && onSellItemMarket(b.dataset.kind, b.dataset.id)));
   container.querySelectorAll(".btn-inv-use-med").forEach((b) => b.addEventListener("click", () => onUseMed && onUseMed(b.dataset.id)));
   container.querySelectorAll(".btn-inv-use-drug").forEach((b) => b.addEventListener("click", () => onUseDrug && onUseDrug(b.dataset.id)));
 }
