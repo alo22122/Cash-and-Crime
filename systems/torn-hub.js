@@ -17,7 +17,7 @@ import { renderCityMapView, conquerDistrictForGang, sabotageDistrict, forceTakeo
 import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
 import { renderExtrasView, COOP_ROLES, getCoopLobby, saveCoopLobby } from "./extras.js?v=36";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
-import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=43";
+import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=44";
 import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
 import { renderCraftingTableView } from "./crafting.js?v=31";
 import { renderPlantationView, PLANT_STRAINS, getPotProgress, getQualityLabel, getWaterCooldownSec, MAX_WATER_PER_POT, stopPlantationTimer } from "./plantation.js?v=24";
@@ -812,6 +812,42 @@ export function renderTornHub({ getState, showToast, force = false }) {
   } else if (activeSub === "skills") {
     renderSkillsView({ container, me });
   } else if (activeSub === "shop" || activeSub === "inventory") {
+    window.__ccSellToNpcStore = async (kind, id, slot = "") => {
+      let price = 0;
+      let label = id;
+      let patch = null;
+      if (kind === "booster") {
+        const b = BOOSTERS[id];
+        if (!b || (me.boosters?.[id] || 0) < 1) return showToast("Nicht im Besitz!", "err");
+        price = Math.max(10, Math.round(b.cost * 0.15));
+        label = b.name;
+        patch = { boosters: { ...(me.boosters || {}), [id]: me.boosters[id] - 1 }, cash: (me.cash || 0) + price };
+      } else if (kind === "med") {
+        const m = MEDS[id];
+        if (!m || (me.meds?.[id] || 0) < 1) return showToast("Nicht im Besitz!", "err");
+        price = Math.max(10, Math.round(m.cost * 0.15));
+        label = m.name;
+        patch = { meds: { ...(me.meds || {}), [id]: me.meds[id] - 1 }, cash: (me.cash || 0) + price };
+      } else if (kind === "tool") {
+        const t = NPC_STARTER_TOOLS.find((x) => x.id === id) || TOOLS[id];
+        if (!t || (me.inventory?.[id] || 0) < 1) return showToast("Nicht im Besitz!", "err");
+        price = Math.max(10, Math.round((t.cost || 100) * 0.15));
+        label = t.name;
+        patch = { inventory: { ...(me.inventory || {}), [id]: me.inventory[id] - 1 }, cash: (me.cash || 0) + price };
+      } else if (kind === "gear") {
+        const g = NPC_BASIC_GEAR.find((x) => x.slot === slot && x.id === id);
+        const list = me.ownedGear?.[slot] || [];
+        if (!g || !list.includes(id) || me.loadout?.[slot] === id) return showToast("Erst ablegen oder nicht im Besitz!", "err");
+        price = Math.max(15, Math.round((g.cost || 150) * 0.15));
+        label = g.name;
+        patch = { ownedGear: { ...(me.ownedGear || {}), [slot]: list.filter((x) => x !== id) }, cash: (me.cash || 0) + price };
+      }
+      if (!patch) return;
+      playSound("coin");
+      await updatePlayer(me.uid, patch);
+      showToast(`🏬 1× ${label} für ${price} € (Schrottpreis) an NPC verkauft!`, "ok");
+    };
+
     renderNpcShopAndInventoryView({
       container,
       me,

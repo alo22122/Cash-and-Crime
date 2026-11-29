@@ -119,7 +119,7 @@ export function renderNpcShopAndInventoryView({
     html += `
       <div class="torn-section-header">
         <h2>🏬 Neon-City Stadt-Geschäfte (NPC-Läden)</h2>
-        <p>Besuche spezialisierte NPC-Läden wie in einer echten Unterwelt-Stadt! Verfügbares Geld: <strong class="mono" style="color:#4ade80">${totalMoney.toLocaleString("de-DE")} €</strong> (Bargeld + Bank).</p>
+        <p>Kaufe Grundausstattung oder verkaufe Überschuss für <strong>~15% Schrottpreis</strong> an NPCs (Tipp: Im <strong>Spieler-Markt</strong> verdienst du deutlich mehr!). Verfügbares Geld: <strong class="mono" style="color:#4ade80">${totalMoney.toLocaleString("de-DE")} €</strong>.</p>
       </div>
 
       <div class="craft-filter-row" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
@@ -147,13 +147,17 @@ export function renderNpcShopAndInventoryView({
               const bought = getHourlyShopCount(me, b.id);
               const left = Math.max(0, HOURLY_LIMIT - bought);
               const inBag = me.boosters?.[b.id] || 0;
+              const npcSell = Math.max(10, Math.round(b.cost * 0.15));
               return `
                 <div class="crime-item ${left === 0 ? "disabled" : ""}">
                   <div class="crime-top"><strong>${b.icon} ${b.name}</strong><span class="badge">${b.cost} €</span></div>
                   <div class="crime-meta"><span>${b.desc}</span><span>Im Besitz: ${inBag}× · Vorrat: ${left}/${HOURLY_LIMIT}</span></div>
-                  <button class="btn btn-primary btn-sm btn-buy-booster" data-id="${b.id}" ${left === 0 ? "disabled" : ""}>
-                    ${left === 0 ? "Stunden-Limit erreicht" : `Kaufen (${b.cost} €)`}
-                  </button>
+                  <div class="btn-row">
+                    <button class="btn btn-primary btn-sm btn-buy-booster" data-id="${b.id}" ${left === 0 ? "disabled" : ""}>
+                      ${left === 0 ? "Stunden-Limit erreicht" : `Kaufen (${b.cost} €)`}
+                    </button>
+                    ${inBag > 0 ? `<button class="btn btn-ghost btn-sm btn-sell-npc-store" data-kind="booster" data-id="${b.id}">Verkaufen (+${npcSell} €)</button>` : ""}
+                  </div>
                 </div>
               `;
             }).join("")}
@@ -174,6 +178,7 @@ export function renderNpcShopAndInventoryView({
             ${NPC_BASIC_GEAR.map((g) => {
               const isEquipped = eq[g.slot] === g.id;
               const isOwned = ownedGear[g.slot]?.has(g.id);
+              const npcSell = Math.max(15, Math.round((g.cost || 150) * 0.15));
               return `
                 <div class="crime-item" style="${isEquipped ? "border-color:rgba(34,197,94,0.55)" : ""}">
                   <div class="crime-top">
@@ -184,9 +189,12 @@ export function renderNpcShopAndInventoryView({
                     <span>Slot: ${SLOT_META.find((s) => s.key === g.slot)?.label || g.slot}</span>
                     <span>${g.dmg ? `DMG ${g.dmg} · ACC ${g.acc || 80}%` : `DEF +${g.def}`}</span>
                   </div>
-                  <button class="btn ${isOwned ? "btn-ghost" : "btn-primary"} btn-sm btn-buy-basic" data-slot="${g.slot}" data-id="${g.id}" ${isEquipped ? "disabled" : ""}>
-                    ${isEquipped ? "Bereits angelegt" : isOwned ? "Aus Inventar anlegen" : `Kaufen (${g.cost} €)`}
-                  </button>
+                  <div class="btn-row">
+                    <button class="btn ${isOwned ? "btn-ghost" : "btn-primary"} btn-sm btn-buy-basic" data-slot="${g.slot}" data-id="${g.id}" ${isEquipped ? "disabled" : ""}>
+                      ${isEquipped ? "Bereits angelegt" : isOwned ? "Aus Inventar anlegen" : `Kaufen (${g.cost} €)`}
+                    </button>
+                    ${isOwned && !isEquipped ? `<button class="btn btn-ghost btn-sm btn-sell-npc-store" data-kind="gear" data-slot="${g.slot}" data-id="${g.id}">Ankauf (+${npcSell} €)</button>` : ""}
+                  </div>
                 </div>
               `;
             }).join("")}
@@ -205,11 +213,15 @@ export function renderNpcShopAndInventoryView({
           <div class="crime-grid" style="margin-top:8px">
             ${Object.values(MEDS).map((m) => {
               const owned = me.meds?.[m.id] || 0;
+              const npcSell = Math.max(10, Math.round(m.cost * 0.15));
               return `
                 <div class="crime-item">
                   <div class="crime-top"><strong>💊 ${m.name}</strong><span class="badge">${m.cost} €</span></div>
                   <div class="crime-meta"><span>+${m.heal} HP · -${m.reduceSec || 0}s Klinik</span><span>Im Besitz: ${owned}×</span></div>
-                  <button class="btn btn-primary btn-sm btn-buy-shop-med" data-id="${m.id}">Kaufen (${m.cost} €)</button>
+                  <div class="btn-row">
+                    <button class="btn btn-primary btn-sm btn-buy-shop-med" data-id="${m.id}">Kaufen (${m.cost} €)</button>
+                    ${owned > 0 ? `<button class="btn btn-ghost btn-sm btn-sell-npc-store" data-kind="med" data-id="${m.id}">Verkaufen (+${npcSell} €)</button>` : ""}
+                  </div>
                 </div>
               `;
             }).join("")}
@@ -228,11 +240,15 @@ export function renderNpcShopAndInventoryView({
           <div class="crime-grid" style="margin-top:8px">
             ${NPC_STARTER_TOOLS.map((t) => {
               const owned = me.inventory?.[t.id] || 0;
+              const npcSell = Math.max(10, Math.round(t.cost * 0.15));
               return `
                 <div class="crime-item">
                   <div class="crime-top"><strong>${t.icon} ${t.name}</strong><span class="badge">${t.cost} €</span></div>
                   <div class="crime-meta"><span>${t.desc}</span><span>Im Besitz: ${owned}×</span></div>
-                  <button class="btn btn-primary btn-sm btn-buy-shop-tool" data-id="${t.id}">Kaufen (${t.cost} €)</button>
+                  <div class="btn-row">
+                    <button class="btn btn-primary btn-sm btn-buy-shop-tool" data-id="${t.id}">Kaufen (${t.cost} €)</button>
+                    ${owned > 0 ? `<button class="btn btn-ghost btn-sm btn-sell-npc-store" data-kind="tool" data-id="${t.id}">Verkaufen (+${npcSell} €)</button>` : ""}
+                  </div>
                 </div>
               `;
             }).join("")}
@@ -665,6 +681,7 @@ export function renderNpcShopAndInventoryView({
   container.querySelectorAll(".btn-buy-basic").forEach((b) => b.addEventListener("click", () => onBuyBasicGear(b.dataset.slot, b.dataset.id)));
   container.querySelectorAll(".btn-buy-shop-med").forEach((b) => b.addEventListener("click", () => onBuyShopMed && onBuyShopMed(b.dataset.id)));
   container.querySelectorAll(".btn-buy-shop-tool").forEach((b) => b.addEventListener("click", () => onBuyShopTool && onBuyShopTool(b.dataset.id)));
+  container.querySelectorAll(".btn-sell-npc-store").forEach((b) => b.addEventListener("click", () => window.__ccSellToNpcStore?.(b.dataset.kind, b.dataset.id, b.dataset.slot)));
   container.querySelectorAll(".btn-equip-owned").forEach((b) => b.addEventListener("click", () => onEquipGear && onEquipGear(b.dataset.slot, b.dataset.id)));
   container.querySelectorAll(".btn-unequip-slot").forEach((b) => b.addEventListener("click", () => onUnequipGear && onUnequipGear(b.dataset.slot)));
   container.querySelectorAll(".btn-sell-gear-market").forEach((b) => b.addEventListener("click", () => onSellGearMarket && onSellGearMarket(b.dataset.slot, b.dataset.id)));

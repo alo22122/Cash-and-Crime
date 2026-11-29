@@ -13,9 +13,9 @@ import {
   getUid
 } from "./firebase-service.js";
 import { startHackMinigame, startSafeMinigame, runCrashRound } from "./minigames.js";
-import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=43";
+import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=44";
 import { CITY_STOCKS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, MEDS, DRUGS, TOOLS, LOOT_ITEMS, RESOURCES, INTERMEDIATES } from "./data/catalog.js?v=40";
-import { BOOSTERS } from "./systems/npc-shop.js?v=43";
+import { BOOSTERS } from "./systems/npc-shop.js?v=44";
 import { getHouseMaxEnergy } from "./systems/factions.js";
 import { getMaxNerve, getLevelProgressInfo } from "./systems/crimes.js?v=30";
 
@@ -908,9 +908,32 @@ function populateSellDropdown(me, mode) {
   }
 }
 
+let buyOrderDropdownReady = false;
+function populateBuyOrderDropdown() {
+  if (buyOrderDropdownReady) return;
+  const sel = document.getElementById("buy-order-key");
+  if (!sel) return;
+  buyOrderDropdownReady = true;
+  const groups = [
+    ["🔫 Primärwaffen", Object.values(WEAPONS_PRIMARY)],
+    ["🔪 Nahkampf & Wurfwaffen", [...Object.values(WEAPONS_MELEE), ...Object.values(WEAPONS_THROWABLE)]],
+    ["🛡️ Rüstung & Helme", [...Object.values(ARMOR_BODY), ...Object.values(ARMOR_HELMET)]],
+    ["💊 Medizin & Booster", [...Object.values(MEDS), ...Object.values(BOOSTERS)]],
+    ["🌿 Drogen", Object.values(DRUGS)],
+    ["🛠️ Werkzeuge & Heist-Items", [...Object.values(TOOLS), ...Object.entries(ITEMS).filter(([k]) => !TOOLS[k]).map(([id, v]) => ({ id, name: v.name }))]],
+    ["⛏️ Rohstoffe & Zwischenprodukte", [...Object.values(RESOURCES), ...Object.values(INTERMEDIATES)]],
+    ["💎 Raub-Loot & Kisten", Object.values(LOOT_ITEMS)]
+  ];
+  sel.innerHTML = groups.map(([label, list]) => {
+    const opts = list.map((it) => `<option value="${it.id}">${it.name}</option>`).join("");
+    return `<optgroup label="${label}">${opts}</optgroup>`;
+  }).join("");
+}
+
 let marketFilterWired = false;
 function renderMarket() {
   window.__ccRenderMarket = renderMarket;
+  populateBuyOrderDropdown();
   const list = document.getElementById("market-list");
   const histEl = document.getElementById("market-history-list");
   const searchEl = document.getElementById("market-search");
