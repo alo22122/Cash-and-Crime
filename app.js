@@ -13,9 +13,9 @@ import {
   getUid
 } from "./firebase-service.js";
 import { startHackMinigame, startSafeMinigame, runCrashRound } from "./minigames.js";
-import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=42";
-import { CITY_STOCKS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, MEDS, DRUGS, TOOLS, RESOURCES, INTERMEDIATES } from "./data/catalog.js?v=24";
-import { BOOSTERS } from "./systems/npc-shop.js?v=26";
+import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=43";
+import { CITY_STOCKS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, MEDS, DRUGS, TOOLS, LOOT_ITEMS, RESOURCES, INTERMEDIATES } from "./data/catalog.js?v=40";
+import { BOOSTERS } from "./systems/npc-shop.js?v=43";
 import { getHouseMaxEnergy } from "./systems/factions.js";
 import { getMaxNerve, getLevelProgressInfo } from "./systems/crimes.js?v=30";
 
@@ -463,22 +463,42 @@ function setupActions() {
   document.getElementById("sell-item-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const me = getMe();
-    const itemKey = document.getElementById("sell-item-key").value;
+    const rawVal = document.getElementById("sell-item-key").value;
     const price = parseInt(document.getElementById("sell-item-price").value, 10);
-    if (!me || (me.inventory?.[itemKey] || 0) < 1) {
-      showToast("Du besitzt dieses Item nicht!", "err");
+    if (!me || !rawVal || !Number.isFinite(price) || price < 50) {
+      showToast("Wähle ein gültiges Item und einen Preis (min. 50 €)!", "err");
       return;
     }
-    const inv = { ...me.inventory, [itemKey]: me.inventory[itemKey] - 1 };
-    await updatePlayer(me.uid, { inventory: inv });
+    const [bucket, slot, itemKey] = rawVal.split(":");
+    const meta = resolveMarketItemMeta(itemKey, itemKey);
+    const mode = window.__ccMarketMode || (meta.illegal ? "blackmarket" : "normal");
+
+    if (bucket === "gear") {
+      const list = me.ownedGear?.[slot] || [];
+      if (!list.includes(itemKey) || me.loadout?.[slot] === itemKey) {
+        return showToast("Lege dieses Item erst im Inventar ab!", "err");
+      }
+      await updatePlayer(me.uid, {
+        ownedGear: { ...(me.ownedGear || {}), [slot]: list.filter((x) => x !== itemKey) }
+      });
+    } else {
+      const curQty = me[bucket]?.[itemKey] || 0;
+      if (curQty < 1) return showToast("Du besitzt dieses Item nicht!", "err");
+      await updatePlayer(me.uid, {
+        [bucket]: { ...(me[bucket] || {}), [itemKey]: curQty - 1 }
+      });
+    }
+
     await createMarketListing({
       sellerUid: me.uid,
       sellerName: me.name,
       itemKey,
+      itemName: meta.name,
+      marketType: mode,
       quantity: 1,
       unitPrice: price
     });
-    showToast(`1× ${ITEMS[itemKey].name} für ${fmt(price)} auf dem Marktplatz angeboten.`, "ok");
+    showToast(`1× ${meta.name} für ${fmt(price)} im ${mode === "blackmarket" ? "Schwarzmarkt" : "Spieler-Markt"} angeboten.`, "ok");
   });
 
   // Casino: Crash
@@ -725,19 +745,20 @@ function renderProperties(me) {
 }
 
 function resolveMarketItemMeta(itemKey, itemName) {
-  if (WEAPONS_PRIMARY[itemKey]) return { name: WEAPONS_PRIMARY[itemKey].name, cat: "weapons", bucket: "gear", slot: "primary" };
-  if (WEAPONS_MELEE[itemKey]) return { name: WEAPONS_MELEE[itemKey].name, cat: "weapons", bucket: "gear", slot: "melee" };
-  if (WEAPONS_THROWABLE[itemKey]) return { name: WEAPONS_THROWABLE[itemKey].name, cat: "weapons", bucket: "gear", slot: "throwable" };
-  if (ARMOR_BODY[itemKey]) return { name: ARMOR_BODY[itemKey].name, cat: "armor", bucket: "gear", slot: "body" };
-  if (ARMOR_HELMET[itemKey]) return { name: ARMOR_HELMET[itemKey].name, cat: "armor", bucket: "gear", slot: "helmet" };
-  if (BOOSTERS[itemKey]) return { name: BOOSTERS[itemKey].name, cat: "consumables", bucket: "boosters" };
-  if (MEDS[itemKey]) return { name: MEDS[itemKey].name, cat: "consumables", bucket: "meds" };
-  if (DRUGS[itemKey]) return { name: DRUGS[itemKey].name, cat: "consumables", bucket: "drugs" };
-  if (TOOLS[itemKey]) return { name: TOOLS[itemKey].name, cat: "tools", bucket: "inventory" };
-  if (RESOURCES[itemKey]) return { name: RESOURCES[itemKey].name, cat: "tools", bucket: "resources" };
-  if (INTERMEDIATES[itemKey]) return { name: INTERMEDIATES[itemKey].name, cat: "tools", bucket: "intermediates" };
-  if (ITEMS[itemKey]) return { name: ITEMS[itemKey].name, cat: "tools", bucket: "inventory" };
-  return { name: itemName || itemKey, cat: "tools", bucket: "inventory" };
+  if (WEAPONS_PRIMARY[itemKey]) return { name: WEAPONS_PRIMARY[itemKey].name, cat: "weapons", bucket: "gear", slot: "primary", illegal: true };
+  if (WEAPONS_MELEE[itemKey]) return { name: WEAPONS_MELEE[itemKey].name, cat: "weapons", bucket: "gear", slot: "melee", illegal: true };
+  if (WEAPONS_THROWABLE[itemKey]) return { name: WEAPONS_THROWABLE[itemKey].name, cat: "weapons", bucket: "gear", slot: "throwable", illegal: true };
+  if (ARMOR_BODY[itemKey]) return { name: ARMOR_BODY[itemKey].name, cat: "armor", bucket: "gear", slot: "body", illegal: true };
+  if (ARMOR_HELMET[itemKey]) return { name: ARMOR_HELMET[itemKey].name, cat: "armor", bucket: "gear", slot: "helmet", illegal: true };
+  if (BOOSTERS[itemKey]) return { name: BOOSTERS[itemKey].name, cat: "consumables", bucket: "boosters", illegal: false };
+  if (MEDS[itemKey]) return { name: MEDS[itemKey].name, cat: "consumables", bucket: "meds", illegal: false };
+  if (DRUGS[itemKey]) return { name: DRUGS[itemKey].name, cat: "consumables", bucket: "drugs", illegal: true };
+  if (LOOT_ITEMS[itemKey]) return { name: LOOT_ITEMS[itemKey].name, cat: "tools", bucket: "loot", illegal: true };
+  if (TOOLS[itemKey]) return { name: TOOLS[itemKey].name, cat: "tools", bucket: "inventory", illegal: false };
+  if (RESOURCES[itemKey]) return { name: RESOURCES[itemKey].name, cat: "tools", bucket: "resources", illegal: false };
+  if (INTERMEDIATES[itemKey]) return { name: INTERMEDIATES[itemKey].name, cat: "tools", bucket: "intermediates", illegal: false };
+  if (ITEMS[itemKey]) return { name: ITEMS[itemKey].name, cat: "tools", bucket: "inventory", illegal: false };
+  return { name: itemName || itemKey, cat: "tools", bucket: "inventory", illegal: false };
 }
 
 function getMarketHistory() {
@@ -845,15 +866,72 @@ function renderBuyOrders() {
   }
 }
 
+function populateSellDropdown(me, mode) {
+  const sel = document.getElementById("sell-item-key");
+  const btn = document.getElementById("btn-sell-item-submit");
+  if (!sel || !me) return;
+  const prevVal = sel.value;
+  const items = [];
+
+  const pushBucket = (bucket, obj) => {
+    for (const [id, qty] of Object.entries(obj || {})) {
+      if ((qty || 0) <= 0) continue;
+      const meta = resolveMarketItemMeta(id, id);
+      items.push({ val: `${bucket}::${id}`, label: meta.name, qty, illegal: Boolean(meta.illegal) });
+    }
+  };
+
+  pushBucket("inventory", me.inventory);
+  pushBucket("resources", me.resources);
+  pushBucket("intermediates", me.intermediates);
+  pushBucket("meds", me.meds);
+  pushBucket("boosters", me.boosters);
+  pushBucket("drugs", me.drugs);
+  pushBucket("loot", me.loot);
+
+  for (const slot of ["primary", "melee", "throwable", "body", "helmet"]) {
+    for (const id of (me.ownedGear?.[slot] || [])) {
+      if (me.loadout?.[slot] === id) continue;
+      const meta = resolveMarketItemMeta(id, id);
+      items.push({ val: `gear:${slot}:${id}`, label: `${meta.name} (${slot})`, qty: 1, illegal: true });
+    }
+  }
+
+  const filtered = items.filter((it) => (mode === "blackmarket" ? it.illegal : !it.illegal));
+  if (filtered.length === 0) {
+    sel.innerHTML = `<option value="">Keine passenden Items im Inventar</option>`;
+    if (btn) btn.disabled = true;
+  } else {
+    sel.innerHTML = filtered.map((it) => `<option value="${it.val}">${it.label} (${it.qty}×)</option>`).join("");
+    if (filtered.some((it) => it.val === prevVal)) sel.value = prevVal;
+    if (btn) btn.disabled = false;
+  }
+}
+
 let marketFilterWired = false;
 function renderMarket() {
+  window.__ccRenderMarket = renderMarket;
   const list = document.getElementById("market-list");
   const histEl = document.getElementById("market-history-list");
   const searchEl = document.getElementById("market-search");
   const catEl = document.getElementById("market-cat");
   const sortEl = document.getElementById("market-sort");
+  const titleEl = document.getElementById("market-panel-title");
+  const descEl = document.getElementById("market-panel-desc");
   const me = getMe();
   if (!list || !me) return;
+
+  const mode = window.__ccMarketMode || "normal";
+  if (titleEl) {
+    titleEl.textContent = mode === "blackmarket" ? "🕶️ Schwarzmarkt (Illegaler Spieler-Handel)" : "🏪 Spieler-Markt (Normaler Handel)";
+  }
+  if (descEl) {
+    descEl.textContent = mode === "blackmarket"
+      ? "Illegaler Spieler-Marktplatz für Drogen, Waffen, Rüstung & Raub-Loot. Unten siehst du nur deine eigenen illegalen Items."
+      : "Legaler Spieler-Marktplatz für Werkzeuge, Rohstoffe, Zwischenprodukte, Medizin & Booster. Unten siehst du nur deine eigenen legalen Items.";
+  }
+
+  populateSellDropdown(me, mode);
 
   if (!marketFilterWired) {
     marketFilterWired = true;
@@ -898,6 +976,9 @@ function renderMarket() {
     const price = m.unitPrice ?? m.price ?? 1000;
     return { m, meta, qty, price };
   }).filter(({ meta, m }) => {
+    const isIllegal = m.marketType ? m.marketType === "blackmarket" : Boolean(meta.illegal);
+    if (mode === "blackmarket" && !isIllegal) return false;
+    if (mode === "normal" && isIllegal) return false;
     if (cat !== "all" && meta.cat !== cat) return false;
     if (q && !meta.name.toLowerCase().includes(q) && !(m.sellerName || "").toLowerCase().includes(q)) return false;
     return true;

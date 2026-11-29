@@ -118,17 +118,17 @@ export function renderNpcShopAndInventoryView({
 
     html += `
       <div class="torn-section-header">
-        <h2>🛒 Neon-City NPC-Shop</h2>
-        <p>Kaufe Booster, Einsteiger-Ausrüstung, Medizin und Werkzeuge. Verfügbares Geld: <strong class="mono" style="color:#4ade80">${totalMoney.toLocaleString("de-DE")} €</strong> (Bargeld + Bank).</p>
+        <h2>🏬 Neon-City Stadt-Geschäfte (NPC-Läden)</h2>
+        <p>Besuche spezialisierte NPC-Läden wie in einer echten Unterwelt-Stadt! Verfügbares Geld: <strong class="mono" style="color:#4ade80">${totalMoney.toLocaleString("de-DE")} €</strong> (Bargeld + Bank).</p>
       </div>
 
       <div class="craft-filter-row" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
         ${[
-          ["all", "Alles"],
-          ["boosters", "⚡ Booster"],
-          ["gear", "🔫 Waffen & Rüstung"],
-          ["meds", "💊 Medizin"],
-          ["tools", "🛠️ Werkzeuge"]
+          ["all", "🏬 Alle Läden"],
+          ["boosters", "🛒 Bits 'n' Bobs (Kiosk)"],
+          ["gear", "🔫 Waffenladen"],
+          ["meds", "💊 Apotheke"],
+          ["tools", "🛠️ Baumarkt"]
         ].map(([k, lbl]) => `
           <button type="button" class="btn btn-sm ${shopCategory === k ? "btn-primary" : "btn-ghost"} shop-cat-btn" data-cat="${k}">${lbl}</button>
         `).join("")}
@@ -139,7 +139,7 @@ export function renderNpcShopAndInventoryView({
       html += `
         <div class="card">
           <div class="card-head">
-            <h4>⚡ Energy- &amp; Nerve-Booster (Limit: ${HOURLY_LIMIT}/Stunde)</h4>
+            <h4>🛒 Bits 'n' Bobs — Energy- &amp; Nerve-Booster (Limit: ${HOURLY_LIMIT}/Stunde)</h4>
             <span class="badge">Sofort im Rucksack</span>
           </div>
           <div class="crime-grid" style="margin-top:8px">

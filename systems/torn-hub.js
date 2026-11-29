@@ -17,7 +17,7 @@ import { renderCityMapView, conquerDistrictForGang, sabotageDistrict, forceTakeo
 import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
 import { renderExtrasView, COOP_ROLES, getCoopLobby, saveCoopLobby } from "./extras.js?v=36";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
-import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=39";
+import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=43";
 import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
 import { renderCraftingTableView } from "./crafting.js?v=31";
 import { renderPlantationView, PLANT_STRAINS, getPotProgress, getQualityLabel, getWaterCooldownSec, MAX_WATER_PER_POT, stopPlantationTimer } from "./plantation.js?v=24";
@@ -103,10 +103,12 @@ function showMainSection(sub) {
   const tabStocks = document.getElementById("tab-stocks");
   [tabTorn, tabEco, tabStocks].forEach((el) => el?.classList.remove("active"));
 
-  if (sub === "bank_market" || sub === "blackmarket") {
+  if (sub === "bank_market" || sub === "player_market" || sub === "blackmarket") {
     tabEco?.classList.add("active");
     const twoCol = tabEco?.querySelector(".two-col");
-    if (twoCol) twoCol.style.display = sub === "blackmarket" ? "none" : "";
+    if (twoCol) twoCol.style.display = (sub === "blackmarket" || sub === "player_market") ? "none" : "";
+    window.__ccMarketMode = sub === "blackmarket" ? "blackmarket" : "normal";
+    window.__ccRenderMarket?.();
   } else if (sub === "stocks_view") {
     tabStocks?.classList.add("active");
   } else {
@@ -116,14 +118,14 @@ function showMainSection(sub) {
 
 const FEATURE_GATES = {
   crafting: { minCrimes: 2, tag: "2 Crimes", msg: "Schließe zuerst 2 Verbrechen ab, um die Werkbank freizuschalten!" },
-  blackmarket: { minCrimes: 2, tag: "2 Crimes", msg: "Schließe zuerst 2 Verbrechen ab, um den Spieler-Marktplatz freizuschalten!" },
+  player_market: { minCrimes: 2, tag: "2 Crimes", msg: "Schließe zuerst 2 Verbrechen ab, um den Spieler-Marktplatz freizuschalten!" },
+  blackmarket: { minCrimes: 2, tag: "2 Crimes", msg: "Schließe zuerst 2 Verbrechen ab, um den Schwarzmarkt freizuschalten!" },
   arsenal: { minLvl: 2, tag: "Lvl 2", msg: "Ab Level 2 freigeschaltet! Begehe Verbrechen oder trainiere im Gym für XP." },
   pvp: { minLvl: 2, tag: "Lvl 2", msg: "Ab Level 2 freigeschaltet! Sammle XP durch Verbrechen und Training." },
   gangs: { minLvl: 2, tag: "Lvl 2", msg: "Ab Level 2 freigeschaltet! Erreiche Level 2, um einer Gang beizutreten." },
   trades: { minLvl: 2, tag: "Lvl 2", msg: "Spieler-Trades werden ab Level 2 freigeschaltet." },
   casino: { minLvl: 3, tag: "Lvl 3", msg: "Das Casino öffnet für dich ab Level 3!" },
   plantation: { minLvl: 3, tag: "Lvl 3", msg: "Die Plantage wird ab Level 3 freigeschaltet!" },
-  dealer: { minLvl: 3, tag: "Lvl 3", msg: "Der Drogen-Dealer wird ab Level 3 freigeschaltet!" },
   jobs: { minLvl: 3, tag: "Lvl 3", msg: "Berufe werden ab Level 3 freigeschaltet!" },
   courses: { minLvl: 3, tag: "Lvl 3", msg: "Kurse werden ab Level 3 freigeschaltet!" },
   travel: { minLvl: 5, tag: "Lvl 5", msg: "Der Flughafen öffnet ab Level 5!" },
@@ -218,7 +220,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
     });
   }
 
-  if (activeSub === "bank_market" || activeSub === "blackmarket" || activeSub === "stocks_view") {
+  if (activeSub === "bank_market" || activeSub === "player_market" || activeSub === "blackmarket" || activeSub === "stocks_view") {
     return;
   }
 
