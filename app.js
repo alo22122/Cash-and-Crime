@@ -13,7 +13,7 @@ import {
   getUid
 } from "./firebase-service.js";
 import { startHackMinigame, startSafeMinigame, runCrashRound } from "./minigames.js";
-import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=41";
+import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=42";
 import { CITY_STOCKS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, MEDS, DRUGS, TOOLS, RESOURCES, INTERMEDIATES } from "./data/catalog.js?v=24";
 import { BOOSTERS } from "./systems/npc-shop.js?v=26";
 import { getHouseMaxEnergy } from "./systems/factions.js";
@@ -279,7 +279,8 @@ function startPassiveLoop() {
     }
 
     const totalCleanGain = Math.round(passiveIncome + laundered);
-    const heat = Math.max(0, (me.heat || 0) - 1);
+    window.__ccHeatTick = (window.__ccHeatTick || 0) + 1;
+    const heat = (window.__ccHeatTick % 3 === 0) ? Math.max(0, (me.heat || 0) - 1) : (me.heat || 0);
 
     // Recalculate own stock price based on net worth
     const nw = calcNetWorth(me);

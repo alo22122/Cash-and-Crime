@@ -1,7 +1,7 @@
 // Zentraler Hub für alle 16 Torn-Imperium-Systeme
 import { updatePlayer, addEvent, resetDemoState, createMarketListing } from "../firebase-service.js";
 import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, AMMO_TYPES, WEAPON_MODS, WEAPON_RARITIES, MEDS, DRUGS, HAPPY_ITEMS, COUNTRIES } from "../data/catalog.js?v=40";
-import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp, getCrimeMinigameMode, isJailed, getJailRemainingSec } from "./crimes.js?v=38";
+import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp, getCrimeMinigameMode, isJailed, getJailRemainingSec } from "./crimes.js?v=42";
 import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=38";
 import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=38";
 import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js?v=30";
@@ -1308,16 +1308,16 @@ export function renderTornHub({ getState, showToast, force = false }) {
     });
   } else if (activeSub === "heat_lawyer") {
     const heat = Math.round(me.heat || 0);
-    const stars = Math.min(5, Math.ceil(heat / 20));
+    const heatJailBonusPct = Math.round((heat / 100) * 35);
     container.innerHTML = `
       <div class="how-to-box">
         <strong>ℹ️ Polizei-Fahndung &amp; Anwalt:</strong>
-        <span>Verbrechen &amp; Mega-Heists erhöhen dein Fahndungslevel (1–5 Sterne). Bei <b>100% Heat</b> droht eine Polizei-Razzia! Nutze Verstecke oder einen Top-Anwalt, um deine Akte zu säubern.</span>
+        <span>Verbrechen &amp; Mega-Heists erhöhen deinen Heat. Je höher dein Heat, desto höher deine <b>Knast-Chance</b> (+${heatJailBonusPct}% aktuell). Heat sinkt mit der Zeit langsam von selbst!</span>
       </div>
       <div class="card">
         <div class="card-head">
-          <h4>🚔 Fahndungslevel: ${"⭐".repeat(stars) || "Sauber (0 Sterne)"}</h4>
-          <span class="badge">${heat}% Heat</span>
+          <h4>🚔 Aktueller Heat &amp; Fahndungsdruck</h4>
+          <span class="badge">${heat}% Heat (+${heatJailBonusPct}% Knast-Chance)</span>
         </div>
         <div class="hud-bar" style="height:12px;margin:10px 0">
           <div class="hud-bar-fill" style="width:${heat}%;background:${heat >= 80 ? "#ef4444" : heat >= 40 ? "#f59e0b" : "#22c55e"}"></div>

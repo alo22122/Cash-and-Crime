@@ -227,7 +227,9 @@ export function resolveCrimeExecution(me, crimeId) {
   }
 
   const hackerBonus = me.job === "hacker" ? 0.05 : 0;
-  const effectiveJailChance = Math.max(0.02, crime.jailChance - hackerBonus);
+  const heatVal = Math.max(0, Math.min(100, me.heat || 0));
+  const heatJailBonus = (heatVal / 100) * 0.35;
+  const effectiveJailChance = Math.min(0.85, Math.max(0.02, crime.jailChance + heatJailBonus - hackerBonus));
 
   if (Math.random() < effectiveJailChance) {
     const jailUntil = Date.now() + crime.jailSec * 1000;
