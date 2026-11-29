@@ -1,7 +1,7 @@
 // Moderne, übersichtliche Werkbank mit Fokus-Vorschau, 1x/3x Craften & klarem Rezept-Katalog
 import { RESOURCES, INTERMEDIATES, TOOLS, DRUGS } from "../data/catalog.js?v=24";
 import { MATERIAL_CRAFTABLES, getCraftReqLevel, canAffordRecipe } from "./economy.js?v=25";
-import { getSkillLevel } from "./skills.js";
+import { getSkillLevel, getSkillXpNeeded } from "./skills.js";
 import { renderLevelProgressBar } from "./crimes.js?v=30";
 
 export const MAT_ICONS = {
@@ -122,8 +122,10 @@ let selectedRecipeId = "steelPlates";
 let manualFilter = "all";
 
 export function renderCraftingTableView({ container, me, onCraftRecipe }) {
-  const craftLvl = getSkillLevel(me, "crafting");
-  const craftXp = me.rpgSkills?.crafting || 0;
+  const craftSkillLvl = getSkillLevel(me, "crafting");
+  const craftXp = Math.round(me.rpgSkills?.crafting?.xp || 0);
+  const craftNextXp = getSkillXpNeeded(craftSkillLvl);
+  const craftLvl = Math.max(craftSkillLvl, me.level || 1);
   const energy = Math.round(me.energy ?? 100);
   const allRecipes = getAllCraftingRecipes();
   const activeRec = allRecipes.find((r) => r.id === selectedRecipeId) || allRecipes[0];
@@ -140,7 +142,7 @@ export function renderCraftingTableView({ container, me, onCraftRecipe }) {
   container.innerHTML = `
     <div class="torn-section-header">
       <h2>🛠️ Crafting-Werkbank</h2>
-      <p>Wähle ein Rezept aus, prüfe deine Materialien und stelle direkt <strong>Zwischenprodukte, Werkzeuge, Waffen, Rüstungen, Munition &amp; Medizin</strong> her! Jedes Craften kostet <strong>-3 Energy</strong> und gibt <strong>+30 Crafting-XP</strong>.</p>
+      <p>Wähle ein Rezept aus, prüfe deine Materialien und stelle direkt <strong>Zwischenprodukte, Werkzeuge, Waffen, Rüstungen, Munition &amp; Medizin</strong> her! Jedes Craften kostet <strong>-3 Energy</strong> und gibt <strong>+30 Crafting-XP</strong> &amp; <strong>+15 Charakter-XP</strong>.</p>
     </div>
     ${renderLevelProgressBar(me, "Werkbank & Charakter-Level")}
 
@@ -151,7 +153,8 @@ export function renderCraftingTableView({ container, me, onCraftRecipe }) {
           <span class="muted" style="font-size:0.84rem">${activeRec.desc}</span>
         </div>
         <div class="btn-row">
-          <span class="badge">Crafting Lvl ${craftLvl} (${craftXp} XP)</span>
+          <span class="badge">Freigeschaltet bis Lvl ${craftLvl}</span>
+          <span class="badge">Crafting-Skill Lvl ${craftSkillLvl} (${craftXp}/${craftNextXp} XP)</span>
           <span class="badge">⚡ Energy: ${energy}</span>
         </div>
       </div>

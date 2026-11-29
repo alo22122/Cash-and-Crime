@@ -19,7 +19,7 @@ import { renderExtrasView } from "./extras.js";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
 import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=26";
 import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
-import { renderCraftingTableView } from "./crafting.js?v=30";
+import { renderCraftingTableView } from "./crafting.js?v=31";
 import { renderPlantationView, PLANT_STRAINS, getPotProgress, getQualityLabel, getWaterCooldownSec, MAX_WATER_PER_POT, stopPlantationTimer } from "./plantation.js?v=24";
 import { renderProfileView } from "./profile.js?v=30";
 
@@ -997,7 +997,14 @@ export function renderTornHub({ getState, showToast, force = false }) {
         }
         const consumed = consumeRecipe(me, rec.recipe, times);
         const sk = addSkillXp(me, "crafting", 30 * times);
-        const patch = { ...consumed, energy: curEn - energyCost, rpgSkills: sk.rpgSkills };
+        const newXp = (me.xp || 0) + 15 * times;
+        const patch = {
+          ...consumed,
+          energy: curEn - energyCost,
+          rpgSkills: sk.rpgSkills,
+          xp: newXp,
+          level: Math.max(me.level || 1, calcLevelFromXp(newXp))
+        };
         if (rec.resultType === "intermediate") {
           patch.intermediates = { ...(consumed.intermediates || {}), [rec.targetId]: (consumed.intermediates?.[rec.targetId] || 0) + (rec.qty || 1) * times };
         } else if (rec.resultType === "tool") {
@@ -1016,7 +1023,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
         }
         playSound("win");
         await updatePlayer(me.uid, patch);
-        showToast(`🔨 ${times}× ${rec.name} gecraftet! (-${energyCost} Energy, +${30 * times} Crafting-XP)`, "ok");
+        showToast(`🔨 ${times}× ${rec.name} gecraftet! (-${energyCost} Energy, +${30 * times} Crafting-XP, +${15 * times} XP)`, "ok");
         renderTornHub({ getState, showToast, force: true });
       }
     });
