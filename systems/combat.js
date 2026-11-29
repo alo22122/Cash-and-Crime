@@ -11,6 +11,7 @@ import {
   DRUGS,
   HAPPY_ITEMS
 } from "../data/catalog.js?v=24";
+import { renderLevelProgressBar } from "./crimes.js?v=30";
 
 export const GYMS = [
   { id: "backyard", name: "Hinterhof-Gym", cost: 0, mult: 1.0, trainCost: 50 },
@@ -136,7 +137,7 @@ export function renderCombatView({
   const happyMult = getHappyBonusMult(me);
   const primUpg = me.weaponUpgrades?.primary || 0;
 
-  let html = "";
+  let html = renderLevelProgressBar(me, "Kampf & Training");
 
   if (hosp) {
     html += `

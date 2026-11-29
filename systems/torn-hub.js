@@ -1,17 +1,17 @@
 // Zentraler Hub für alle 16 Torn-Imperium-Systeme
 import { updatePlayer, addEvent, resetDemoState, createMarketListing } from "../firebase-service.js";
 import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, AMMO_TYPES, WEAPON_MODS, WEAPON_RARITIES, MEDS, DRUGS, HAPPY_ITEMS, COUNTRIES } from "../data/catalog.js?v=24";
-import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp, getCrimeMinigameMode, isJailed, getJailRemainingSec } from "./crimes.js?v=27";
-import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=25";
-import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=28";
-import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js?v=24";
+import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp, getCrimeMinigameMode, isJailed, getJailRemainingSec } from "./crimes.js?v=30";
+import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=30";
+import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=30";
+import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js?v=30";
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
 import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=28";
 import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js?v=24";
 import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET, getCasinoJackpot, addCasinoJackpot, resetCasinoJackpot } from "./casino.js?v=29";
 import { renderSocialView } from "./social.js";
 import { renderAdminView } from "./admin.js";
-import { openSkillChallenge } from "./skill-challenge.js";
+import { openSkillChallenge } from "./skill-challenge.js?v=30";
 import { renderTutorialBanner } from "./tutorial.js";
 import { renderCityMapView, conquerDistrictForGang, sabotageDistrict, forceTakeoverDistrict, fortifyDistrict, getTerritoryOwner, getGangOwnedDistricts, respawnMapLootSpot, MAP_DISTRICTS, resetAllTerritories } from "./city-map.js?v=24";
 import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
@@ -19,9 +19,9 @@ import { renderExtrasView } from "./extras.js";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
 import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=26";
 import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
-import { renderCraftingTableView } from "./crafting.js?v=25";
+import { renderCraftingTableView } from "./crafting.js?v=30";
 import { renderPlantationView, PLANT_STRAINS, getPotProgress, getQualityLabel, getWaterCooldownSec, MAX_WATER_PER_POT, stopPlantationTimer } from "./plantation.js?v=24";
-import { renderProfileView } from "./profile.js?v=28";
+import { renderProfileView } from "./profile.js?v=30";
 
 export function hasGangPerk(me, districtId) {
   if (!me?.gangName) return false;

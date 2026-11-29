@@ -32,6 +32,36 @@ export function getNextLevelXp(level = 1) {
   return LEVEL_XP_THRESHOLDS[level] || 550000;
 }
 
+export function getLevelProgressInfo(me) {
+  const xp = Math.round(me?.xp || 0);
+  const level = Math.max(me?.level || 1, calcLevelFromXp(xp));
+  const curFloor = LEVEL_XP_THRESHOLDS[Math.min(level - 1, LEVEL_XP_THRESHOLDS.length - 1)] || 0;
+  const nextXp = getNextLevelXp(level);
+  const isMax = level >= LEVEL_XP_THRESHOLDS.length;
+  const span = Math.max(1, nextXp - curFloor);
+  const inLevel = Math.max(0, xp - curFloor);
+  const needed = isMax ? 0 : Math.max(0, nextXp - xp);
+  const pct = isMax ? 100 : Math.min(100, Math.max(0, Math.round((inLevel / span) * 100)));
+  return { level, xp, curFloor, nextXp, inLevel, needed, pct, isMax };
+}
+
+export function renderLevelProgressBar(me, contextLabel = "Dein Level-Fortschritt") {
+  const info = getLevelProgressInfo(me);
+  return `
+    <div class="card" style="padding:10px 14px;margin-bottom:10px;border-color:rgba(168,85,247,0.35);background:rgba(168,85,247,0.07)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+        <strong>⭐ ${contextLabel}: Level ${info.level}/25</strong>
+        <span class="mono" style="font-size:0.82rem;color:#e2e8f0">
+          ${info.isMax ? `${info.xp.toLocaleString("de-DE")} XP (MAX)` : `${info.xp.toLocaleString("de-DE")} / ${info.nextXp.toLocaleString("de-DE")} XP · noch <strong>${info.needed.toLocaleString("de-DE")} XP</strong> bis Lvl ${info.level + 1}`}
+        </span>
+      </div>
+      <div class="hud-bar" style="height:10px">
+        <div class="hud-bar-fill" style="width:${info.pct}%;background:linear-gradient(90deg,#a855f7,#f5c451)"></div>
+      </div>
+    </div>
+  `;
+}
+
 export function getMaxNerve(player) {
   return Math.min(100, 30 + Math.floor((player?.crimesDone || 0) / 15) * 5);
 }
@@ -72,9 +102,10 @@ export function renderCrimesView({ container, me, players, onExecuteCrime, onPay
   const nextLevelXp = getNextLevelXp(playerLevel);
 
   let html = `
+    ${renderLevelProgressBar(me, "Verbrechen & Level")}
     <div class="how-to-box">
-      <strong>ℹ️ Wie funktionieren Verbrechen? (Level ${playerLevel}/25 · XP: ${playerXp}/${nextLevelXp} · Max-Nerve: ${getMaxNerve(me)})</strong>
-      <span>Wähle eine Kategorie, tippe auf <b>Ausführen</b> und löse den Skill-Check (Timing, Code oder Sequenz). Durch Verbrechen wächst dein <b>Natural Nerve Bar</b>! Werkzeuge können sich zu 20% abnutzen.</span>
+      <strong>ℹ️ Wie funktionieren Verbrechen? (Max-Nerve: ${getMaxNerve(me)})</strong>
+      <span>Wähle eine Kategorie, tippe auf <b>Ausführen</b> und löse den Skill-Check (Timing, PIN-Cracker oder Sequenz). Durch Verbrechen wächst dein <b>Natural Nerve Bar</b>! Werkzeuge können sich zu 20% abnutzen.</span>
     </div>
   `;
 

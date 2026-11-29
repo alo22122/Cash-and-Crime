@@ -13,11 +13,11 @@ import {
   getUid
 } from "./firebase-service.js";
 import { startHackMinigame, startSafeMinigame, runCrashRound } from "./minigames.js";
-import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=29";
+import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=30";
 import { CITY_STOCKS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, MEDS, DRUGS, TOOLS, RESOURCES, INTERMEDIATES } from "./data/catalog.js?v=24";
 import { BOOSTERS } from "./systems/npc-shop.js?v=26";
 import { getHouseMaxEnergy } from "./systems/factions.js";
-import { getMaxNerve } from "./systems/crimes.js";
+import { getMaxNerve, getLevelProgressInfo } from "./systems/crimes.js?v=30";
 
 const ROLES = {
   hacker: { label: "Tech & Hacker", bonusItem: "hackKit" },
@@ -607,6 +607,14 @@ function renderAll() {
   if (barNv) barNv.style.width = `${Math.min(100, Math.max(0, (curNv / maxNv) * 100))}%`;
   const barHp = document.getElementById("bar-hp");
   if (barHp) barHp.style.width = `${Math.min(100, Math.max(0, curHp))}%`;
+
+  const lvlInfo = getLevelProgressInfo(me);
+  const lvlEl = document.getElementById("hud-level");
+  if (lvlEl) lvlEl.textContent = `${lvlInfo.level}/25`;
+  const xpEl = document.getElementById("hud-xp-text");
+  if (xpEl) xpEl.textContent = lvlInfo.isMax ? `${lvlInfo.xp} XP (MAX)` : `${lvlInfo.xp.toLocaleString("de-DE")}/${lvlInfo.nextXp.toLocaleString("de-DE")} XP`;
+  const barXp = document.getElementById("bar-xp");
+  if (barXp) barXp.style.width = `${lvlInfo.pct}%`;
 
   renderInventory(me);
   checkMonopoly(me);

@@ -2,6 +2,7 @@
 import { RESOURCES, INTERMEDIATES, TOOLS, DRUGS } from "../data/catalog.js?v=24";
 import { MATERIAL_CRAFTABLES, getCraftReqLevel, canAffordRecipe } from "./economy.js?v=25";
 import { getSkillLevel } from "./skills.js";
+import { renderLevelProgressBar } from "./crimes.js?v=30";
 
 export const MAT_ICONS = {
   iron: "⛓️",
@@ -141,6 +142,7 @@ export function renderCraftingTableView({ container, me, onCraftRecipe }) {
       <h2>🛠️ Crafting-Werkbank</h2>
       <p>Wähle ein Rezept aus, prüfe deine Materialien und stelle direkt <strong>Zwischenprodukte, Werkzeuge, Waffen, Rüstungen, Munition &amp; Medizin</strong> her! Jedes Craften kostet <strong>-3 Energy</strong> und gibt <strong>+30 Crafting-XP</strong>.</p>
     </div>
+    ${renderLevelProgressBar(me, "Werkbank & Charakter-Level")}
 
     <div class="card" style="border-color:rgba(245,196,81,0.4)">
       <div class="card-head" style="flex-wrap:wrap;gap:8px">

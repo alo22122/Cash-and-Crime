@@ -1,5 +1,6 @@
 // Weltreise ab Level 5: 11 Länder (15–60 Min. Flugzeit), günstige Drogen & seltene Schmuggelware, Schweiz-Rehab, Südafrika-Jagd & Cayman-Safe
 import { getSkillLevel } from "./skills.js";
+import { renderLevelProgressBar } from "./crimes.js?v=30";
 
 export const TRAVEL_COUNTRIES = {
   switzerland: { id: "switzerland", name: "Schweiz", min: 15, cost: 520, reqLvl: 5, risk: 0.08, item: "Schweizer Gold-Barren", itemCost: 1200, itemSell: 2100, drugId: null, special: "rehab" },
@@ -41,7 +42,7 @@ export function renderTravelView({
   const status = isArrived ? "abroad" : travel.status;
   const remSec = travel.arrivesAt ? Math.max(0, Math.ceil((travel.arrivesAt - Date.now()) / 1000)) : 0;
 
-  let html = "";
+  let html = renderLevelProgressBar(me, "Flughafen & Reise-Level");
 
   if (status === "in_flight") {
     const c = TRAVEL_COUNTRIES[travel.country];

@@ -8,49 +8,125 @@ export function openSkillChallenge({ title, difficulty = 1, mode = "timing", onS
   overlay.className = "skill-modal-overlay";
 
   if (mode === "code") {
-    // Minigame 2: 3-stelliger PIN / Code-Knacken (Zahlen-Buttons für iPad)
-    const targetCode = String(100 + Math.floor(Math.random() * 900));
-    let guess = "";
-    let tries = 3;
+    // Minigame 2: Taktiler PIN-Cracker (0-9 Numpad mit Grün/Gelb/Grau-Feedback)
+    const len = difficulty >= 3 ? 4 : 3;
+    const digits = Array.from({ length: len }, () => String(Math.floor(Math.random() * 10)));
+    let currentGuess = "";
+    let tries = 5;
+    const history = [];
 
     overlay.innerHTML = `
       <div class="skill-modal">
         <div class="skill-modal-head">
-          <h3>🔢 Code-Knacken: ${title}</h3>
+          <h3>🔢 PIN-Cracker: ${title}</h3>
           <span class="badge">Versuche: <strong id="sc-tries">${tries}</strong></span>
         </div>
-        <p class="subtitle">Finde den 3-stelligen Sicherheits-Code (100–999) mit Höher/Niedriger-Hinweisen!</p>
-        <div id="sc-code-hint" class="how-to-box" style="margin:0.6rem 0;">Tipp eine 3-stellige Zahl ein oder nutze die Schnellwahl:</div>
-        <div class="btn-row" style="justify-content:center;margin-bottom:0.75rem;">
-          <input id="sc-code-inp" type="number" min="100" max="999" value="500" style="width:120px;text-align:center;font-size:1.2rem;" />
-          <button class="btn btn-primary" id="sc-code-try">Prüfen</button>
-          <button class="btn btn-ghost" id="sc-cancel-btn">Abbrechen</button>
+        <p class="subtitle">Knacke den <strong>${len}-stelligen PIN</strong> (🟩 = Richtige Stelle · 🟨 = Falsche Stelle · ⬛ = Falsch).</p>
+        <div id="sc-pin-history" style="display:flex;flex-direction:column;gap:6px;margin:0.6rem 0;align-items:center;"></div>
+        <div id="sc-pin-display" class="mono" style="text-align:center;font-size:1.6rem;letter-spacing:0.45em;padding:0.5rem;background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.14);border-radius:8px;margin-bottom:0.65rem;">${"_".repeat(len)}</div>
+        <div style="display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center;margin-bottom:0.75rem;">
+          ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" class="btn btn-ghost sc-num-btn" data-n="${n}">${n}</button>`).join("")}
+          <button type="button" class="btn btn-ghost" id="sc-pin-back">⌫</button>
+          <button type="button" class="btn btn-ghost sc-num-btn" data-n="0">0</button>
+          <button type="button" class="btn btn-primary" id="sc-code-try">✓</button>
+        </div>
+        <div class="btn-row" style="justify-content:center;">
+          <button class="btn btn-ghost btn-sm" id="sc-cancel-btn">Abbrechen</button>
         </div>
       </div>
     `;
     document.body.appendChild(overlay);
-    const hintEl = overlay.querySelector("#sc-code-hint");
+    const dispEl = overlay.querySelector("#sc-pin-display");
+    const histEl = overlay.querySelector("#sc-pin-history");
     const triesEl = overlay.querySelector("#sc-tries");
-    const inpEl = overlay.querySelector("#sc-code-inp");
 
-    overlay.querySelector("#sc-code-try").addEventListener("click", () => {
-      const val = Number(inpEl.value);
-      const tNum = Number(targetCode);
-      if (Math.abs(val - tNum) <= (difficulty === 1 ? 80 : difficulty === 2 ? 45 : 25)) {
+    const updateDisplay = () => {
+      dispEl.textContent = currentGuess.padEnd(len, "_");
+    };
+
+    const submitGuess = () => {
+      if (currentGuess.length < len) return;
+      const guessArr = currentGuess.split("");
+      const targetCopy = [...digits];
+      const colors = Array(len).fill("#334155");
+
+      // Erst exakte Treffer (Grün)
+      for (let i = 0; i < len; i++) {
+        if (guessArr[i] === targetCopy[i]) {
+          colors[i] = "#16a34a";
+          targetCopy[i] = null;
+        }
+      }
+      // Dann enthaltene Ziffern an falscher Position (Gelb)
+      for (let i = 0; i < len; i++) {
+        if (colors[i] === "#16a34a") continue;
+        const idx = targetCopy.indexOf(guessArr[i]);
+        if (idx !== -1) {
+          colors[i] = "#ca8a04";
+          targetCopy[idx] = null;
+        }
+      }
+
+      history.push({ guessArr, colors });
+      histEl.innerHTML = history.map((h) => `
+        <div style="display:flex;gap:6px;">
+          ${h.guessArr.map((d, i) => `<span class="mono" style="width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;background:${h.colors[i]};color:#fff;font-weight:700;">${d}</span>`).join("")}
+        </div>
+      `).join("");
+
+      if (currentGuess === digits.join("")) {
+        document.removeEventListener("keydown", onKey);
         overlay.remove();
         onSuccess();
         return;
       }
+
       tries -= 1;
       triesEl.textContent = String(tries);
+      currentGuess = "";
+      updateDisplay();
+
       if (tries <= 0) {
+        document.removeEventListener("keydown", onKey);
         overlay.remove();
         onFail();
+      }
+    };
+
+    const onKey = (e) => {
+      if (!document.getElementById("skill-modal-overlay")) {
+        document.removeEventListener("keydown", onKey);
         return;
       }
-      hintEl.textContent = val < tNum ? `⬆️ Code ist HÖHER als ${val}!` : `⬇️ Code ist NIEDRIGER als ${val}!`;
+      if (/^[0-9]$/.test(e.key) && currentGuess.length < len) {
+        currentGuess += e.key;
+        updateDisplay();
+      } else if (e.key === "Backspace") {
+        currentGuess = currentGuess.slice(0, -1);
+        updateDisplay();
+      } else if (e.key === "Enter") {
+        submitGuess();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+
+    overlay.querySelectorAll(".sc-num-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        if (currentGuess.length < len) {
+          currentGuess += b.dataset.n;
+          updateDisplay();
+        }
+      });
     });
-    overlay.querySelector("#sc-cancel-btn").addEventListener("click", () => overlay.remove());
+    overlay.querySelector("#sc-pin-back").addEventListener("click", () => {
+      currentGuess = currentGuess.slice(0, -1);
+      updateDisplay();
+    });
+    overlay.querySelector("#sc-code-try").addEventListener("click", submitGuess);
+    overlay.querySelector("#sc-cancel-btn").addEventListener("click", () => {
+      document.removeEventListener("keydown", onKey);
+      overlay.remove();
+    });
     return;
   }
 

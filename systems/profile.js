@@ -2,6 +2,7 @@
 import { calcBattlePower } from "./combat.js?v=25";
 import { WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET } from "../data/catalog.js?v=24";
 import { HOUSING_TIERS } from "./factions.js?v=24";
+import { renderLevelProgressBar } from "./crimes.js?v=30";
 
 const AWARDS = [
   { id: "first_cash", icon: "💵", name: "Erstes Geld", desc: "Besitze mindestens 1.000 € Gesamtvermögen", check: (me, nw) => nw >= 1000 },
@@ -45,6 +46,7 @@ export function renderProfileView({ container, me }) {
       <h2>👤 Dein Profil &amp; Medaillen</h2>
       <p>Deine komplette Charakter-Übersicht, Kampfwerte, Finanzen und freigeschaltete Auszeichnungen.</p>
     </div>
+    ${renderLevelProgressBar(me, "Dein Charakter-Level")}
 
     <div class="card">
       <div class="card-head">

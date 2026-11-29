@@ -9,6 +9,7 @@ import {
   DRUGS
 } from "../data/catalog.js";
 import { getSkillLevel } from "./skills.js";
+import { renderLevelProgressBar } from "./crimes.js?v=30";
 
 export const MATERIAL_CRAFTABLES = [
   { id: "craft_ammo_std", name: "10× Standard-Munition", type: "ammo", targetId: "standard", qty: 10, reqLvl: 1, recipe: { ammoCasings: 2, gunpowder: 1 } },
@@ -116,7 +117,7 @@ export function renderEconomyView({
   const showResources = section === "all" || section === "resources";
   const showCrafting = section === "all";
   const showDealer = section === "all" || section === "dealer";
-  let html = "";
+  let html = renderLevelProgressBar(me, "Wirtschaft & Level");
 
   // 1. Aktiv Rohstoffe sammeln (-5 Energy normal / -12 Energy Große Expedition)
   if (showResources) {
