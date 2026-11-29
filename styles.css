@@ -1689,6 +1689,100 @@ button, .btn, .tab-btn, input, select {
   flex-wrap: wrap;
 }
 
+/* === CLASSIC CRIME-RPG DESIGN OVERHAUL === */
+body {
+  background: #0b0e14;
+  color: #d6dde8;
+}
+.topbar {
+  background: #12161f;
+  border-bottom: 1px solid #262d3b;
+  box-shadow: none;
+}
+.torn-left-nav, .sidebar-box, .panel-box, .card {
+  background: #131720 !important;
+  border: 1px solid #262d3b !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+.crime-item, .list-item, .row-item, .torn-mini-card, .inv-row {
+  background: #181d28 !important;
+  border: 1px solid #293142 !important;
+  border-radius: 5px !important;
+  padding: 0.55rem 0.75rem !important;
+  transition: border-color 0.12s ease !important;
+}
+.crime-item:hover, .list-item:hover, .inv-row:hover {
+  border-color: #475569 !important;
+  transform: none !important;
+}
+.nav-dropdown summary {
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #94a3b8;
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid #1e2430;
+}
+.torn-nav-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 0.42rem 0.65rem;
+  font-size: 0.83rem;
+  border-radius: 4px;
+}
+.torn-nav-btn.is-locked {
+  opacity: 0.58;
+  color: #94a3b8;
+}
+.nav-lock-tag {
+  font-size: 0.68rem;
+  font-family: "JetBrains Mono", monospace;
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+.rpg-ico-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid #2d3648;
+  flex-shrink: 0;
+}
+.rpg-ico {
+  width: 15px;
+  height: 15px;
+}
+.badge {
+  border-radius: 4px;
+  font-size: 0.74rem;
+  padding: 2px 6px;
+  background: #1e2432;
+  border: 1px solid #2e374b;
+}
+.btn {
+  border-radius: 4px;
+  font-weight: 600;
+}
+.hud-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: #0b0e14;
+  border: 1px solid #262d3b;
+}
+.hud-bar-fill {
+  border-radius: 2px;
+}
+
+
 
 
 

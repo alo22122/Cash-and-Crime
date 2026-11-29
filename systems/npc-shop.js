@@ -15,6 +15,7 @@ import {
   HAPPY_ITEMS
 } from "../data/catalog.js?v=24";
 import { calcBattlePower } from "./combat.js?v=25";
+import { getRpgIcon } from "./icons.js?v=39";
 
 export const BOOSTERS = {
   energyDrink: { id: "energyDrink", name: "Energy-Drink", icon: "⚡", cost: 450, type: "energy", amount: 25, desc: "+25 Energy (2 Min. Cooldown)" },
@@ -480,7 +481,7 @@ export function renderNpcShopAndInventoryView({
             return `
               <div class="equip-slot-card ${item ? "equipped" : "empty"}">
                 <div class="equip-slot-head">
-                  <span class="muted" style="font-size:0.74rem;text-transform:uppercase;letter-spacing:0.05em">${s.icon} ${s.label}</span>
+                  <span class="muted" style="display:inline-flex;align-items:center;gap:6px;font-size:0.74rem;text-transform:uppercase;letter-spacing:0.05em">${getRpgIcon(s.key)} ${s.label}</span>
                   ${item ? `<span class="badge" style="color:#4ade80">${statVal}</span>` : `<span class="badge">Leer</span>`}
                 </div>
                 <div class="equip-slot-name">${item ? item.name : "Nichts ausgerüstet"}</div>
@@ -587,7 +588,7 @@ export function renderNpcShopAndInventoryView({
               <div class="inv-row ${it.equipped ? "is-equipped" : ""}">
                 <div class="inv-row-main">
                   <div class="inv-row-title">
-                    <span>${it.icon}</span>
+                    ${getRpgIcon(it.slot || it.kind || it.cat, it.equipped ? "#4ade80" : "#cbd5e1")}
                     <strong>${it.name}</strong>
                     <span class="badge">${it.catLabel}</span>
                     ${it.qty > 1 ? `<span class="badge" style="color:#f5c451">${it.qty.toLocaleString("de-DE")}×</span>` : ""}

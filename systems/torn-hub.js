@@ -6,18 +6,18 @@ import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCr
 import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=38";
 import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js?v=30";
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
-import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=38";
+import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=39";
 import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js?v=38";
 import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET, getCasinoJackpot, addCasinoJackpot, resetCasinoJackpot } from "./casino.js?v=29";
 import { renderSocialView } from "./social.js";
 import { renderAdminView } from "./admin.js";
 import { openSkillChallenge } from "./skill-challenge.js?v=30";
-import { renderTutorialBanner } from "./tutorial.js";
+import { renderTutorialBanner } from "./tutorial.js?v=39";
 import { renderCityMapView, conquerDistrictForGang, sabotageDistrict, forceTakeoverDistrict, fortifyDistrict, getTerritoryOwner, getGangOwnedDistricts, respawnMapLootSpot, MAP_DISTRICTS, resetAllTerritories } from "./city-map.js?v=34";
 import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
 import { renderExtrasView, COOP_ROLES, getCoopLobby, saveCoopLobby } from "./extras.js?v=36";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
-import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=34";
+import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=39";
 import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
 import { renderCraftingTableView } from "./crafting.js?v=31";
 import { renderPlantationView, PLANT_STRAINS, getPotProgress, getQualityLabel, getWaterCooldownSec, MAX_WATER_PER_POT, stopPlantationTimer } from "./plantation.js?v=24";
@@ -114,6 +114,54 @@ function showMainSection(sub) {
   }
 }
 
+const FEATURE_GATES = {
+  crafting: { minCrimes: 2, tag: "2 Crimes", msg: "Schließe zuerst 2 Verbrechen ab, um die Werkbank freizuschalten!" },
+  blackmarket: { minCrimes: 2, tag: "2 Crimes", msg: "Schließe zuerst 2 Verbrechen ab, um den Spieler-Marktplatz freizuschalten!" },
+  arsenal: { minLvl: 2, tag: "Lvl 2", msg: "Ab Level 2 freigeschaltet! Begehe Verbrechen oder trainiere im Gym für XP." },
+  pvp: { minLvl: 2, tag: "Lvl 2", msg: "Ab Level 2 freigeschaltet! Sammle XP durch Verbrechen und Training." },
+  gangs: { minLvl: 2, tag: "Lvl 2", msg: "Ab Level 2 freigeschaltet! Erreiche Level 2, um einer Gang beizutreten." },
+  trades: { minLvl: 2, tag: "Lvl 2", msg: "Spieler-Trades werden ab Level 2 freigeschaltet." },
+  casino: { minLvl: 3, tag: "Lvl 3", msg: "Das Casino öffnet für dich ab Level 3!" },
+  plantation: { minLvl: 3, tag: "Lvl 3", msg: "Die Plantage wird ab Level 3 freigeschaltet!" },
+  dealer: { minLvl: 3, tag: "Lvl 3", msg: "Der Drogen-Dealer wird ab Level 3 freigeschaltet!" },
+  jobs: { minLvl: 3, tag: "Lvl 3", msg: "Berufe werden ab Level 3 freigeschaltet!" },
+  courses: { minLvl: 3, tag: "Lvl 3", msg: "Kurse werden ab Level 3 freigeschaltet!" },
+  travel: { minLvl: 5, tag: "Lvl 5", msg: "Der Flughafen öffnet ab Level 5!" },
+  companies: { minLvl: 5, tag: "Lvl 5", msg: "Eigene Firmen & Jobbörse werden ab Level 5 freigeschaltet!" },
+  organized_crimes: { minLvl: 5, tag: "Lvl 5", msg: "Organized Crimes werden ab Level 5 freigeschaltet!" },
+  stocks_view: { minLvl: 5, tag: "Lvl 5", msg: "Der Aktienmarkt öffnet ab Level 5!" },
+  mega_heists: { minLvl: 7, tag: "Lvl 7", msg: "Mega-Heists werden erst ab Level 7 freigeschaltet!" },
+  auction: { minLvl: 7, tag: "Lvl 7", msg: "Das Auktionshaus öffnet ab Level 7!" }
+};
+
+function getFeatureLockInfo(me, sub) {
+  const gate = FEATURE_GATES[sub];
+  if (!gate || !me) return null;
+  const lvl = me.level || 1;
+  const crimes = me.crimesDone || 0;
+  if (gate.minLvl && lvl < gate.minLvl) return gate;
+  if (gate.minCrimes && crimes < gate.minCrimes) return gate;
+  return null;
+}
+
+function syncNavLocks(me) {
+  const subnav = document.getElementById("torn-subnav");
+  if (!subnav || !me) return;
+  subnav.querySelectorAll(".torn-nav-btn").forEach((btn) => {
+    const sub = btn.dataset.sub;
+    const lock = getFeatureLockInfo(me, sub);
+    btn.classList.toggle("is-locked", Boolean(lock));
+    const oldTag = btn.querySelector(".nav-lock-tag");
+    if (oldTag) oldTag.remove();
+    if (lock) {
+      const span = document.createElement("span");
+      span.className = "nav-lock-tag";
+      span.textContent = lock.tag;
+      btn.appendChild(span);
+    }
+  });
+}
+
 export function initTornHub({ getState, showToast }) {
   const subnav = document.getElementById("torn-subnav");
   const soundBtn = document.getElementById("btn-sound-toggle");
@@ -128,6 +176,14 @@ export function initTornHub({ getState, showToast }) {
   if (subnav) {
     subnav.querySelectorAll(".torn-nav-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
+        const st = getState();
+        const me = st.players?.[st.uid];
+        const lock = getFeatureLockInfo(me, btn.dataset.sub);
+        if (lock) {
+          playSound("fail");
+          showToast(`🔒 ${lock.msg}`, "warn");
+          return;
+        }
         playSound("click");
         activeSub = btn.dataset.sub;
         subnav.querySelectorAll(".torn-nav-btn").forEach((b) => {
@@ -147,14 +203,17 @@ export function renderTornHub({ getState, showToast, force = false }) {
   const me = st.players[st.uid];
   if (!me) return;
 
+  syncNavLocks(me);
+
   const tutEl = document.getElementById("tutorial-banner");
   if (tutEl) {
     renderTutorialBanner({
       container: tutEl,
       me,
       onClaimTutorial: async () => {
-        await updatePlayer(me.uid, { tutorialDone: true, cash: (me.cash || 0) + 1000 });
-        showToast("Tutorial abgeschlossen! +1.000 € Startbonus erhalten!", "ok");
+        const newXp = (me.xp || 0) + 50;
+        await updatePlayer(me.uid, { tutorialDone: true, cash: (me.cash || 0) + 500, xp: newXp, level: Math.max(me.level || 1, calcLevelFromXp(newXp)) });
+        showToast("Leitfaden abgeschlossen! +500 € & +50 XP erhalten!", "ok");
       }
     });
   }
@@ -2246,11 +2305,94 @@ export function renderTornHub({ getState, showToast, force = false }) {
         }
       });
     };
+    const addGangXp = (gName, gain) => {
+      if (!gName) return;
+      let meta = { level: 1, xp: 0 };
+      try { meta = JSON.parse(localStorage.getItem(`cc_gang_meta_${gName}`) || "null") || { level: 1, xp: 0 }; } catch {}
+      meta.xp += gain;
+      while (meta.xp >= meta.level * 250) {
+        meta.xp -= meta.level * 250;
+        meta.level += 1;
+      }
+      localStorage.setItem(`cc_gang_meta_${gName}`, JSON.stringify(meta));
+    };
+
+    window.__ccGangAction = async (act, payload = {}) => {
+      if (!me.gangName) return;
+      if (act === "boss_attack") {
+        const curEn = me.energy ?? 100;
+        if (curEn < 10) return showToast("10 Energy für Gang-Boss-Raid benötigt!", "err");
+        let raid = { hp: 1000, maxHp: 1000 };
+        try { raid = JSON.parse(localStorage.getItem(`cc_gang_raid_${me.gangName}`) || "null") || { hp: 1000, maxHp: 1000 }; } catch {}
+        const dmg = Math.max(45, Math.round(calcBattlePower(me) * 1.15));
+        raid.hp = Math.max(0, raid.hp - dmg);
+        if (raid.hp <= 0) {
+          raid = { hp: 1000, maxHp: 1000 };
+          localStorage.setItem(`cc_gang_raid_${me.gangName}`, JSON.stringify(raid));
+          addGangXp(me.gangName, 120);
+          playSound("win");
+          await updatePlayer(me.uid, { energy: curEn - 10, gangBank: (me.gangBank || 0) + 5000, xp: (me.xp || 0) + 80 });
+          await addEvent(`🏰 ${me.gangName} hat die Kartell-Festung zerstört (+5.000 € Gang-Kasse & +120 Gang-XP)!`);
+          showToast(`🏰 BOSS BESIEGT! +5.000 € in Gang-Kasse & +120 Gang-XP!`, "ok");
+        } else {
+          localStorage.setItem(`cc_gang_raid_${me.gangName}`, JSON.stringify(raid));
+          addGangXp(me.gangName, 25);
+          playSound("click");
+          await updatePlayer(me.uid, { energy: curEn - 10, xp: (me.xp || 0) + 25 });
+          showToast(`⚔️ ${dmg} Schaden an Kartell-Festung! (${raid.hp}/${raid.maxHp} HP übrig · +25 Gang-XP)`, "ok");
+        }
+        renderTornHub({ getState, showToast, force: true });
+      } else if (act === "gang_plant") {
+        const curEn = me.energy ?? 100;
+        if (curEn < 4) return showToast("4 Energy benötigt!", "err");
+        if (Date.now() < (me.gangPlantCooldownUntil || 0)) return showToast("Gang-Plantage noch im Cooldown (5 Min.)!", "err");
+        const resources = { ...(me.resources || {}), plants: (me.resources?.plants || 0) + 2 };
+        addGangXp(me.gangName, 20);
+        playSound("coin");
+        await updatePlayer(me.uid, { energy: curEn - 4, resources, gangBank: (me.gangBank || 0) + 400, gangPlantCooldownUntil: Date.now() + 300000 });
+        showToast("🌿 Gang-Plantage geerntet: +2 Pflanzen, +400 € Gang-Kasse & +20 Gang-XP!", "ok");
+        renderTornHub({ getState, showToast, force: true });
+      } else if (act === "armory_dep" || act === "armory_wd") {
+        let armory = {};
+        try { armory = JSON.parse(localStorage.getItem(`cc_gang_armory_${me.gangName}`) || "{}"); } catch {}
+        const { kind, slot, id } = payload;
+        if (act === "armory_dep") {
+          if (kind === "drug") {
+            if ((me.drugs?.[id] || 0) < 1) return showToast("Nicht im Inventar!", "err");
+            armory[id] = (armory[id] || 0) + 1;
+            localStorage.setItem(`cc_gang_armory_${me.gangName}`, JSON.stringify(armory));
+            await updatePlayer(me.uid, { drugs: { ...(me.drugs || {}), [id]: me.drugs[id] - 1 } });
+            showToast(`📦 1× ${id} in Gang-Waffenkammer gelegt!`, "ok");
+          } else if (kind === "gear") {
+            const list = me.ownedGear?.[slot] || [];
+            if (!list.includes(id) || me.loadout?.[slot] === id) return showToast("Lege die Waffe erst ab (Schrank)!", "err");
+            armory[id] = (armory[id] || 0) + 1;
+            localStorage.setItem(`cc_gang_armory_${me.gangName}`, JSON.stringify(armory));
+            await updatePlayer(me.uid, { ownedGear: { ...(me.ownedGear || {}), [slot]: list.filter((x) => x !== id) } });
+            showToast(`🔫 1× ${id} in Gang-Waffenkammer gelegt!`, "ok");
+          }
+        } else {
+          if ((armory[id] || 0) < 1) return showToast("Nicht in der Gang-Waffenkammer!", "err");
+          armory[id] -= 1;
+          localStorage.setItem(`cc_gang_armory_${me.gangName}`, JSON.stringify(armory));
+          if (kind === "drug") {
+            await updatePlayer(me.uid, { drugs: { ...(me.drugs || {}), [id]: (me.drugs?.[id] || 0) + 1 } });
+          } else if (kind === "gear") {
+            const list = me.ownedGear?.[slot] || [];
+            await updatePlayer(me.uid, { ownedGear: { ...(me.ownedGear || {}), [slot]: [...new Set([...list, id])] } });
+          }
+          showToast(`📦 1× ${id} aus Gang-Waffenkammer genommen!`, "ok");
+        }
+        renderTornHub({ getState, showToast, force: true });
+      }
+    };
+
     renderFactionsAndEmpireView({
       container,
       me,
       players: st.players,
       onCreateGang: async (gangName, gangColor) => {
+        if ((me.level || 1) < 4) return showToast("Eigene Gang gründen erst ab Level 4 (beitreten geht ab Level 2)!", "err");
         const spent = spendMoney(me, 1000);
         if (!spent) return showToast("1.000 € Gründungskosten benötigt!", "err");
         await updatePlayer(me.uid, { ...spent, gangName, gangColor, faction: gangName });
