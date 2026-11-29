@@ -7,7 +7,7 @@ import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, 
 import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js?v=30";
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
 import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=28";
-import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js?v=24";
+import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js?v=33";
 import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET, getCasinoJackpot, addCasinoJackpot, resetCasinoJackpot } from "./casino.js?v=29";
 import { renderSocialView } from "./social.js";
 import { renderAdminView } from "./admin.js";
@@ -2253,6 +2253,12 @@ export function renderTornHub({ getState, showToast, force = false }) {
         const d = DUKE_DAILY_CONTRACTS.find((x) => x.id === dId);
         if (!d) return;
         const todayKey = new Date().toISOString().slice(0, 10);
+        if (me.dukeDay === todayKey && (me.dukeClaimed || []).includes(dId)) {
+          return showToast("Heute bereits abgeholt!", "err");
+        }
+        if (d.reqField && (me[d.reqField] || 0) < (d.reqMin || 1)) {
+          return showToast(`Anforderung noch nicht erfüllt: ${d.desc}`, "err");
+        }
         const dukeClaimed = me.dukeDay === todayKey ? [...(me.dukeClaimed || []), dId] : [dId];
         playSound("win");
         await updatePlayer(me.uid, {
@@ -2307,7 +2313,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
       events: st.events,
       onClaimDaily: async () => {
         const streak = (me.dailyStreak || 0) + 1;
-        const bonus = streak * 500;
+        const bonus = Math.min(1000, streak * 100);
         playSound("coin");
         await updatePlayer(me.uid, {
           cash: (me.cash || 0) + bonus,

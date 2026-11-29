@@ -11,15 +11,15 @@ export const MISSIONS = [
 ];
 
 export const DUKE_DAILY_CONTRACTS = [
-  { id: "duke_crimes", name: "Duke-Auftrag: Straßenarbeit", desc: "Begehe heute 3 Verbrechen", credits: 15, cash: 1200 },
-  { id: "duke_gym", name: "Duke-Auftrag: Schweiß & Blut", desc: "Trainiere heute im Gym", credits: 15, cash: 1000 },
-  { id: "duke_pvp", name: "Duke-Auftrag: Einschüchterung", desc: "Führe einen PvP-Kampf", credits: 25, cash: 2000 }
+  { id: "duke_crimes", name: "Duke-Auftrag: Straßenarbeit", desc: "Begehe Verbrechen (min. 3 gesamt)", credits: 10, cash: 150, reqField: "crimesDone", reqMin: 3 },
+  { id: "duke_gym", name: "Duke-Auftrag: Schweiß & Blut", desc: "Trainiere im Gym (min. 15 Kampfkraft)", credits: 10, cash: 120, reqField: "level", reqMin: 1 },
+  { id: "duke_pvp", name: "Duke-Auftrag: Einschüchterung", desc: "Gewinne mindestens 1 Kampf", credits: 15, cash: 250, reqField: "pvpWins", reqMin: 1 }
 ];
 
 export const CREDIT_SHOP = [
-  { id: "cred_xanax", name: "1× Schwarzmarkt-Xanax", credits: 20, rewardType: "drug", rewardId: "xanax" },
-  { id: "cred_mod", name: "Spezial-Schalldämpfer (+6 DMG)", credits: 35, rewardType: "mod", rewardId: "silencer" },
-  { id: "cred_cash", name: "Duke-Koffer (+5.000 €)", credits: 25, rewardType: "cash", amount: 5000 }
+  { id: "cred_xanax", name: "1× Schwarzmarkt-Xanax", credits: 25, rewardType: "drug", rewardId: "xanax" },
+  { id: "cred_mod", name: "Spezial-Schalldämpfer (+6 DMG)", credits: 40, rewardType: "mod", rewardId: "silencer" },
+  { id: "cred_cash", name: "Duke-Koffer (+1.000 €)", credits: 30, rewardType: "cash", amount: 1000 }
 ];
 
 export const MERIT_UPGRADES = [
