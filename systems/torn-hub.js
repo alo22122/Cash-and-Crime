@@ -10,7 +10,7 @@ import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, 
 import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js?v=41";
 import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET, getCasinoJackpot, addCasinoJackpot, resetCasinoJackpot } from "./casino.js?v=45";
 import { renderSocialView } from "./social.js?v=41";
-import { renderAdminView } from "./admin.js";
+import { renderAdminView } from "./admin.js?v=46";
 import { openSkillChallenge } from "./skill-challenge.js?v=30";
 import { renderTutorialBanner } from "./tutorial.js?v=39";
 import { renderCityMapView, conquerDistrictForGang, sabotageDistrict, forceTakeoverDistrict, fortifyDistrict, getTerritoryOwner, getGangOwnedDistricts, respawnMapLootSpot, MAP_DISTRICTS, resetAllTerritories } from "./city-map.js?v=34";
@@ -281,7 +281,6 @@ export function renderTornHub({ getState, showToast, force = false }) {
       hasPersonalTrainer: me.hasPersonalTrainer,
       weaponUpgrades: me.weaponUpgrades,
       tunnelProgress: me.tunnelProgress,
-      cigarettes: me.cigarettes,
       caymanBank: me.caymanBank,
       gangVaultItems: me.gangVaultItems,
       latestEventKey: (activeSub === "social" || activeSub === "chat" || activeSub === "events") ? `${(st.events || []).length}:${st.events?.[0]?.id || st.events?.[0]?.createdAt || ""}` : ""
@@ -290,6 +289,11 @@ export function renderTornHub({ getState, showToast, force = false }) {
     lastRenderSig = sig;
   } else {
     lastRenderSig = "";
+  }
+
+  if (window.__ccLiveJailHospTimer) {
+    clearInterval(window.__ccLiveJailHospTimer);
+    window.__ccLiveJailHospTimer = null;
   }
 
   if (activeSub !== "plantation") {
@@ -331,31 +335,27 @@ export function renderTornHub({ getState, showToast, force = false }) {
     const remSec = getJailRemainingSec(me);
     const myBail = getBailCost(me);
     const tunnelPct = Math.min(100, me.tunnelProgress || 0);
-    const cigs = me.cigarettes || 0;
     const jailedPlayers = Object.values(st.players || {}).filter((p) => p.uid !== me.uid && isJailed(p));
     container.innerHTML = `
       <div class="card">
         <div class="card-head">
           <h2>🔒 Knast</h2>
           <div class="btn-row">
-            <span class="badge">🚬 Zigaretten: ${cigs}</span>
             <span class="badge">⛏️ Tunnel: ${tunnelPct}%</span>
-            ${jailed ? `<span class="badge badge-warn">Inhaftiert: ${remSec}s</span>` : `<span class="badge">Freier Fuß</span>`}
+            ${jailed ? `<span class="badge badge-warn" id="jail-live-badge">Inhaftiert: ${remSec}s</span>` : `<span class="badge">Freier Fuß</span>`}
           </div>
         </div>
         ${jailed ? `
           <div class="banner warn" style="margin-bottom:12px">
-            <strong>Du sitzt im Gefängnis!</strong> Alle anderen Menüs sind komplett ausgeblendet und gesperrt, bis du frei bist (${remSec}s verbleibend).
+            <strong>Du sitzt im Gefängnis!</strong> Alle anderen Menüs sind komplett ausgeblendet und gesperrt, bis du frei bist (<span id="jail-live-text">${remSec}s</span> verbleibend).
           </div>
           <div class="row-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
             <button class="btn primary" id="jail-bail-self-btn">💸 Kaution zahlen (${myBail.toLocaleString("de-DE")} €)</button>
-            <button class="btn" id="jail-respect-btn">🥊 Knast-Kampf (-5 En · +15 🚬)</button>
             <button class="btn" id="jail-yard-train-btn">🏋️ Hof-Training (-5 Energy, +2 Str/Def)</button>
             <button class="btn" id="jail-bribe-guard-btn">🕵️ Wärter bestechen (300 €, -50% Zeit)</button>
             <button class="btn" id="jail-smuggle-btn">📦 Knast-Schmuggel (-3 Energy)</button>
-            ${cigs >= 30 ? `<button class="btn btn-gold" id="jail-cig-escape-btn">🚬 Mit 30 Zigaretten freikaufen</button>` : ""}
           </div>
-          <p class="muted" style="font-size:0.82rem;margin-bottom:12px">🔒 Selbst-Ausbruch ist deaktiviert — zahle Kaution, bestich den Wärter oder lass dich von einem Mitschüler <strong>busten</strong>!</p>
+          <p class="muted" style="font-size:0.82rem;margin-bottom:12px">🔒 Zahle einfach die Kaution, bestich den Wärter oder lass dich von einem Mitschüler <strong>busten</strong>!</p>
         ` : `
           <p class="muted" style="margin-bottom:14px">Du bist aktuell nicht im Knast. Du kannst hier inhaftierte Mitschüler freikaufen oder befreien.</p>
         `}
@@ -368,7 +368,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
               <div class="card" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
                 <div>
                   <strong>${p.name}</strong>
-                  <div class="muted" style="font-size:0.85rem">Noch ${pSec}s im Knast</div>
+                  <div class="muted" style="font-size:0.85rem">Noch <span class="jail-other-sec" data-until="${p.jailUntil || 0}">${pSec}s</span> im Knast</div>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                   <button class="btn small jail-bail-other-btn" data-uid="${p.uid}" ${jailed ? "disabled" : ""}>💸 Kaution (${pCost.toLocaleString("de-DE")} €)</button>
@@ -381,6 +381,28 @@ export function renderTornHub({ getState, showToast, force = false }) {
       </div>
     `;
 
+    if (jailed || jailedPlayers.length > 0) {
+      window.__ccLiveJailHospTimer = setInterval(() => {
+        if (jailed) {
+          const left = getJailRemainingSec(me);
+          const b = document.getElementById("jail-live-badge");
+          const t = document.getElementById("jail-live-text");
+          if (b) b.textContent = `Inhaftiert: ${left}s`;
+          if (t) t.textContent = `${left}s`;
+          if (left <= 0) {
+            clearInterval(window.__ccLiveJailHospTimer);
+            window.__ccLiveJailHospTimer = null;
+            renderTornHub({ getState, showToast, force: true });
+            return;
+          }
+        }
+        container.querySelectorAll(".jail-other-sec").forEach((el) => {
+          const until = Number(el.dataset.until || 0);
+          el.textContent = `${Math.max(0, Math.ceil((until - Date.now()) / 1000))}s`;
+        });
+      }, 1000);
+    }
+
     document.getElementById("jail-bail-self-btn")?.addEventListener("click", async () => {
       const cost = getBailCost(me);
       const spent = spendMoney(me, cost);
@@ -389,30 +411,6 @@ export function renderTornHub({ getState, showToast, force = false }) {
       await updatePlayer(me.uid, { ...spent, jailUntil: 0 });
       await addEvent(`💸 ${me.name} hat sich per Kaution freigekauft.`);
       showToast("Kaution bezahlt! Du bist frei!", "ok");
-      renderTornHub({ getState, showToast, force: true });
-    });
-
-    document.getElementById("jail-respect-btn")?.addEventListener("click", async () => {
-      const curEn = me.energy ?? 100;
-      if (curEn < 5) return showToast("5 Energy benötigt!", "err");
-      if (Math.random() < 0.78) {
-        playSound("win");
-        await updatePlayer(me.uid, { energy: curEn - 5, cigarettes: (me.cigarettes || 0) + 15 });
-        showToast("🥊 Knast-Kampf gewonnen! +15 🚬 Zigaretten!", "ok");
-      } else {
-        playSound("fail");
-        await updatePlayer(me.uid, { energy: curEn - 5, hp: Math.max(15, (me.hp ?? 100) - 15) });
-        showToast("🥊 Kampf verloren! -15 HP.", "err");
-      }
-      renderTornHub({ getState, showToast, force: true });
-    });
-
-    document.getElementById("jail-cig-escape-btn")?.addEventListener("click", async () => {
-      if ((me.cigarettes || 0) < 30) return;
-      playSound("win");
-      await updatePlayer(me.uid, { cigarettes: (me.cigarettes || 0) - 30, jailUntil: 0 });
-      await addEvent(`🚬 ${me.name} hat sich mit Zigaretten aus dem Knast geschmiert!`);
-      showToast("🚬 Mit 30 Zigaretten freigekauft!", "ok");
       renderTornHub({ getState, showToast, force: true });
     });
 
@@ -488,16 +486,17 @@ export function renderTornHub({ getState, showToast, force = false }) {
       <div class="card">
         <div class="card-head">
           <h2>🏥 Krankenhaus</h2>
-          ${hospitalized ? `<span class="badge badge-warn">Stationär: ${remSec}s</span>` : `<span class="badge">HP: ${curHp}/${maxHp} · Sucht: ${Math.round(me.addiction || 0)}%</span>`}
+          ${hospitalized ? `<span class="badge badge-warn" id="hosp-live-badge">Stationär: ${remSec}s</span>` : `<span class="badge">HP: ${curHp}/${maxHp} · Sucht: ${Math.round(me.addiction || 0)}%</span>`}
         </div>
         ${hospitalized ? `
           <div class="banner warn" style="margin-bottom:12px">
-            <strong>Du liegst im Krankenhaus!</strong> Alle anderen Menüs sind komplett ausgeblendet und gesperrt, bis du entlassen wirst (${remSec}s verbleibend).
+            <strong>Du liegst im Krankenhaus!</strong> Alle anderen Menüs sind komplett ausgeblendet und gesperrt, bis du entlassen wirst (<span id="hosp-live-text">${remSec}s</span> verbleibend).
           </div>
         ` : `
           <p class="muted" style="margin-bottom:12px">Deine Gesundheit: <strong>${curHp} / ${maxHp} HP</strong> · Sucht-Level: <strong>${Math.round(me.addiction || 0)}%</strong>.</p>
         `}
         <div class="row-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+          ${hospitalized ? `<button class="btn btn-gold" id="hosp-pay-leave-btn">💸 Privat-Entlassung (600 € → sofort frei)</button>` : ""}
           ${me.houseUpgrades?.doctor && hospitalized ? `<button class="btn primary" id="hosp-house-doc-btn">🩺 Haus-Arzt rufen (-5 Energy, sofort entlassen)</button>` : ""}
           <button class="btn primary" id="hosp-treat-btn">💉 Arzt-Behandlung (250 €, +50 HP, -45s)</button>
           <button class="btn" id="hosp-blood-btn" ${bloodCdSec > 0 || curHp < 60 ? "disabled" : ""}>🩸 ${bloodCdSec > 0 ? `Blutspende (${bloodCdSec}s Cooldown)` : "Blutspende (-25 HP, -5 En, +180 €)"}</button>
@@ -521,7 +520,7 @@ export function renderTornHub({ getState, showToast, force = false }) {
             <div class="card" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
               <div>
                 <strong>${p.name}</strong>
-                <div class="muted" style="font-size:0.85rem">Noch ${getHospitalRemainingSec(p)}s im Krankenhaus</div>
+                <div class="muted" style="font-size:0.85rem">Noch <span class="hosp-other-sec" data-until="${p.hospitalUntil || 0}">${getHospitalRemainingSec(p)}s</span> im Krankenhaus</div>
               </div>
               ${canRevive ? `<button class="btn small primary hosp-revive-btn" data-uid="${p.uid}" ${hospitalized ? "disabled" : ""}>⚡ Wiederbeleben (-10 Energy, +250 €)</button>` : `<span class="muted" style="font-size:0.8rem">Arzt-Job oder Biologie-Kurs für Revive nötig</span>`}
             </div>
@@ -529,6 +528,37 @@ export function renderTornHub({ getState, showToast, force = false }) {
         </div>
       </div>
     `;
+
+    if (hospitalized || hospPlayers.length > 0) {
+      window.__ccLiveJailHospTimer = setInterval(() => {
+        if (hospitalized) {
+          const left = getHospitalRemainingSec(me);
+          const b = document.getElementById("hosp-live-badge");
+          const t = document.getElementById("hosp-live-text");
+          if (b) b.textContent = `Stationär: ${left}s`;
+          if (t) t.textContent = `${left}s`;
+          if (left <= 0) {
+            clearInterval(window.__ccLiveJailHospTimer);
+            window.__ccLiveJailHospTimer = null;
+            renderTornHub({ getState, showToast, force: true });
+            return;
+          }
+        }
+        container.querySelectorAll(".hosp-other-sec").forEach((el) => {
+          const until = Number(el.dataset.until || 0);
+          el.textContent = `${Math.max(0, Math.ceil((until - Date.now()) / 1000))}s`;
+        });
+      }, 1000);
+    }
+
+    document.getElementById("hosp-pay-leave-btn")?.addEventListener("click", async () => {
+      const spent = spendMoney(me, 600);
+      if (!spent) return showToast("600 € für Privat-Entlassung benötigt!", "err");
+      playSound("win");
+      await updatePlayer(me.uid, { ...spent, hospitalUntil: 0, hp: maxHp });
+      showToast("💸 Privat-Entlassung bezahlt! Du bist sofort wieder fit!", "ok");
+      renderTornHub({ getState, showToast, force: true });
+    });
 
     document.getElementById("hosp-house-doc-btn")?.addEventListener("click", async () => {
       const curEn = me.energy ?? 100;

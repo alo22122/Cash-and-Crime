@@ -1,6 +1,6 @@
-// Admin-Kontrollzentrum mit PIN-Schutz (Standard-PIN: 2026)
+// Admin-Kontrollzentrum mit PIN-Schutz
 
-const ADMIN_PIN = "2026";
+const ADMIN_PIN = "0608";
 let adminUnlocked = false;
 
 export function renderAdminView({
@@ -19,7 +19,7 @@ export function renderAdminView({
         <h4>🔒 Admin-Kontrollzentrum (Geschützt)</h4>
         <p class="subtitle">Bitte gib den Admin-PIN ein, um Spieler, Casino-Limits &amp; Territorien zu verwalten.</p>
         <div class="btn-row">
-          <input id="admin-pin-input" type="password" placeholder="Admin-PIN (z. B. 2026)" />
+          <input id="admin-pin-input" type="password" placeholder="Admin-PIN eingeben" />
           <button class="btn btn-primary btn-sm" id="btn-unlock-admin">Entsperren</button>
         </div>
       </div>

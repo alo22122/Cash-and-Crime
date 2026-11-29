@@ -13,7 +13,7 @@ import {
   getUid
 } from "./firebase-service.js";
 import { startHackMinigame, startSafeMinigame, runCrashRound } from "./minigames.js";
-import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=45";
+import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=46";
 import { CITY_STOCKS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, MEDS, DRUGS, TOOLS, LOOT_ITEMS, RESOURCES, INTERMEDIATES } from "./data/catalog.js?v=40";
 import { BOOSTERS } from "./systems/npc-shop.js?v=44";
 import { getHouseMaxEnergy } from "./systems/factions.js";
