@@ -1,4 +1,4 @@
-// Detailliertes Interaktives Tab-Casino (Blackjack, Roulette, Live-Crash, Slots, Würfel, Russian Roulette)
+// Detailliertes Interaktives Tab-Casino mit ausbalancierten Quoten, VIP-Rängen & Glücksrad
 export const DEFAULT_CASINO_MAX_BET = 1000000;
 
 export function getCasinoJackpot() {
@@ -16,6 +16,31 @@ export function resetCasinoJackpot() {
   localStorage.setItem("cc_casino_jackpot", "25000");
 }
 
+function getCasinoStats(uid) {
+  try {
+    return JSON.parse(localStorage.getItem(`cc_casino_stats_${uid}`) || "null") || { rounds: 0, wagered: 0, won: 0 };
+  } catch {
+    return { rounds: 0, wagered: 0, won: 0 };
+  }
+}
+
+function addCasinoStat(uid, { rounds = 0, wagered = 0, won = 0 }) {
+  const s = getCasinoStats(uid);
+  s.rounds += rounds;
+  s.wagered += wagered;
+  s.won += won;
+  localStorage.setItem(`cc_casino_stats_${uid}`, JSON.stringify(s));
+  return s;
+}
+
+function getVipRank(wagered) {
+  if (wagered >= 5000000) return { name: "💎 Diamant-VIP", color: "#38bdf8" };
+  if (wagered >= 1000000) return { name: "🏆 Platin-VIP", color: "#e2e8f0" };
+  if (wagered >= 250000) return { name: "🥇 Gold-VIP", color: "#f5c451" };
+  if (wagered >= 50000) return { name: "🥈 Silber-VIP", color: "#94a3b8" };
+  return { name: "🥉 Bronze-Gast", color: "#cd7f32" };
+}
+
 // Modul-Zustand für aktive Casino-Session
 let activeTab = "blackjack";
 let currentBet = 500;
@@ -24,7 +49,7 @@ let roulettePick = { type: "red", num: 7 };
 let dicePick = { type: "high", num: 6 };
 let slotReels = ["7️⃣", "💎", "🍒"];
 
-let bjState = null; // { deck, player, dealer, bet, doubled, finished, status }
+let bjState = null; // { deck, player, dealer, bet, finished }
 let crashState = null; // { bet, mult, crashAt, timer, active }
 let rrState = null; // { bet, step, chamberBullet, active }
 
@@ -68,6 +93,8 @@ function fmtCard(c) {
 export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BET, onCasinoSettle, showToast }) {
   const jackpot = getCasinoJackpot();
   const safeBet = Math.min(maxBet, Math.max(10, Math.round(currentBet || 500)));
+  const stats = getCasinoStats(me.uid);
+  const vip = getVipRank(stats.wagered);
 
   const tabs = [
     { id: "blackjack", label: "🃏 Blackjack" },
@@ -75,7 +102,8 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
     { id: "crash", label: "📈 Live-Crash" },
     { id: "slots", label: "🎰 Neon-Slots" },
     { id: "dice", label: "🎲 Würfel" },
-    { id: "russian", label: "🔫 Russian Roulette" }
+    { id: "russian", label: "🔫 Russian Roulette" },
+    { id: "wheel", label: "🎁 Glücksrad" }
   ];
 
   let gameHtml = "";
@@ -86,7 +114,7 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
     gameHtml = `
       <div style="padding:0.75rem;border-radius:6px;background:#0d1016;border:1px solid #262d3b">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <strong>🃏 Blackjack (Natural 2.5× · Sieg 2× · Push 1×)</strong>
+          <strong>🃏 Blackjack (Natural 2.2× · Sieg 1.95× · Push 1×)</strong>
           ${bjState ? `<span class="badge" style="color:#f5c451">Einsatz: ${bjState.bet.toLocaleString("de-DE")} €</span>` : ""}
         </div>
         ${bjState ? `
@@ -119,7 +147,7 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
       { type: "black", label: "⚫ Schwarz (2×)" },
       { type: "even", label: "⚖️ Gerade (2×)" },
       { type: "odd", label: "🎲 Ungerade (2×)" },
-      { type: "green", label: "🟢 Grün 0 (14×)" },
+      { type: "green", label: "🟢 Grün 0 (32×)" },
       { type: "exact", label: "🎯 Exakte Zahl (35×)" }
     ];
     gameHtml = `
@@ -143,7 +171,7 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
     gameHtml = `
       <div style="padding:0.75rem;border-radius:6px;background:#0d1016;border:1px solid #262d3b">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <strong>📈 Live-Crash (Steigender Multiplikator!)</strong>
+          <strong>📈 Live-Crash (Steigender Multiplikator · bis 10×)</strong>
           <span id="crash-mult-badge" class="badge" style="font-size:1.1rem;color:${crashState?.active ? "#4ade80" : "#f5c451"}">${crashState ? `${crashState.mult.toFixed(2)}×` : "1.00×"}</span>
         </div>
         <p class="muted" style="font-size:0.82rem;margin-bottom:8px">Starte die Rakete und drücke rechtzeitig auf <strong>Auszahlen</strong>, bevor sie crasht!</p>
@@ -159,7 +187,7 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
   } else if (activeTab === "slots") {
     gameHtml = `
       <div style="padding:0.75rem;border-radius:6px;background:#0d1016;border:1px solid #262d3b">
-        <strong>🎰 Neon-Slots (3× 7️⃣ = 5× + PROGRESSIVER JACKPOT!)</strong>
+        <strong>🎰 Neon-Slots (3× 7️⃣ = 6× + JACKPOT · 3× gleich = 3.5× · 2× 7️⃣/💎 = 1.4×)</strong>
         <div style="display:flex;gap:10px;margin:10px 0;font-size:1.8rem">
           ${slotReels.map((s) => `<div style="padding:8px 14px;border-radius:6px;background:#161b26;border:1px solid #f5c451">${s}</div>`).join("")}
         </div>
@@ -188,7 +216,7 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
       </div>
     `;
   } else if (activeTab === "russian") {
-    const mults = [1, 1.4, 1.9, 2.6, 3.6, 5.0];
+    const mults = [1, 1.15, 1.45, 1.90, 2.75, 4.50];
     const step = rrState?.active ? rrState.step : 0;
     const curMult = mults[Math.min(step, mults.length - 1)];
     const nextMult = mults[Math.min(step + 1, mults.length - 1)];
@@ -210,6 +238,22 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
         </div>
       </div>
     `;
+  } else if (activeTab === "wheel") {
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const freeUsed = localStorage.getItem(`cc_wheel_day_${me.uid}`) === todayKey;
+    gameHtml = `
+      <div style="padding:0.75rem;border-radius:6px;background:#0d1016;border:1px solid #262d3b">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <strong>🎁 Tägliches Neon-Glücksrad</strong>
+          <span class="badge" style="color:${freeUsed ? "#94a3b8" : "#4ade80"}">${freeUsed ? "Gratis-Dreh heute genutzt" : "1× Gratis-Dreh verfügbar!"}</span>
+        </div>
+        <p class="muted" style="font-size:0.82rem;margin-bottom:10px">Gewinne Bargeld (+100 € bis +2.500 €), Energy oder XP! Jeder weitere Dreh kostet 1.500 €.</p>
+        <div class="btn-row">
+          ${!freeUsed ? `<button class="btn btn-gold btn-sm" id="wheel-spin-free">🎁 Gratis drehen!</button>` : ""}
+          <button class="btn btn-primary btn-sm" id="wheel-spin-paid">🎡 Extra-Dreh (1.500 €)</button>
+        </div>
+      </div>
+    `;
   }
 
   container.innerHTML = `
@@ -217,12 +261,21 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
       <strong>ℹ️ High-Roller Casino (bis ${maxBet.toLocaleString("de-DE")} € Einsatz):</strong>
       <span>Wähle deinen Einsatz und spiele interaktiv mit echten Unter-Buttons! 5% jedes Einsatzes fließen in den Neon-Jackpot.</span>
     </div>
-    <div class="card" style="border-color:rgba(245,196,81,0.55);background:rgba(245,196,81,0.08)">
-      <div class="card-head">
-        <h4>💎 Progressiver Neon-Jackpot</h4>
-        <span class="badge" style="color:#f5c451;font-size:1rem">${jackpot.toLocaleString("de-DE")} €</span>
+    <div class="two-col" style="margin-bottom:0.75rem;gap:0.75rem">
+      <div class="card" style="margin-bottom:0;border-color:rgba(245,196,81,0.55);background:rgba(245,196,81,0.08)">
+        <div class="card-head">
+          <h4>💎 Progressiver Neon-Jackpot</h4>
+          <span class="badge" style="color:#f5c451;font-size:1rem">${jackpot.toLocaleString("de-DE")} €</span>
+        </div>
+        <p class="muted" style="font-size:0.8rem;margin-top:4px">Knacke <strong>3× 7️⃣ bei Neon-Slots</strong>, um den gesamten Jackpot abzuräumen!</p>
       </div>
-      <p class="muted" style="font-size:0.82rem;margin-top:4px">Knacke <strong>3× 7️⃣ bei Neon-Slots</strong>, um den gesamten Jackpot abzuräumen!</p>
+      <div class="card" style="margin-bottom:0">
+        <div class="card-head">
+          <h4>🏅 Deine Casino-Bilanz</h4>
+          <span class="badge" style="color:${vip.color}">${vip.name}</span>
+        </div>
+        <p class="muted" style="font-size:0.8rem;margin-top:4px">Runden: <strong>${stats.rounds}</strong> · Einsatz: <strong>${stats.wagered.toLocaleString("de-DE")} €</strong> · Gewinn: <strong>${stats.won.toLocaleString("de-DE")} €</strong></p>
+      </div>
     </div>
     <div class="card">
       <h4>🎰 Untergrund-Casino (Max-Einsatz: ${maxBet.toLocaleString("de-DE")} €)</h4>
@@ -296,10 +349,10 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
     if (pVal > 21) {
       lastMsg = `🃏 Bust (${pVal})! Einsatz verloren.`;
     } else if (pVal === 21 && bjState.player.length === 2 && !(dVal === 21 && bjState.dealer.length === 2)) {
-      payout = Math.round(bjState.bet * 2.5);
+      payout = Math.round(bjState.bet * 2.2);
       lastMsg = `🃏 BLACKJACK! +${payout.toLocaleString("de-DE")} €!`;
     } else if (dVal > 21 || pVal > dVal) {
-      payout = bjState.bet * 2;
+      payout = Math.round(bjState.bet * 1.95);
       lastMsg = `🃏 Gewonnen (${pVal} vs ${dVal})! +${payout.toLocaleString("de-DE")} €!`;
     } else if (pVal === dVal) {
       payout = bjState.bet;
@@ -307,6 +360,7 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
     } else {
       lastMsg = `🃏 Dealer gewinnt (${dVal} vs ${pVal}).`;
     }
+    addCasinoStat(me.uid, { won: payout });
     if (payout > 0) await onCasinoSettle(payout, { msg: lastMsg, win: payout > bjState.bet });
     else showToast?.(lastMsg, "err");
     rerender();
@@ -316,6 +370,7 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
     const bet = syncBet();
     const ok = await onCasinoSettle(-bet, { betForJackpot: bet });
     if (!ok) return;
+    addCasinoStat(me.uid, { rounds: 1, wagered: bet });
     const deck = buildDeck();
     bjState = { deck, player: [deck.pop(), deck.pop()], dealer: [deck.pop(), deck.pop()], bet, finished: false };
     lastMsg = "🃏 Karten ausgeteilt — Hit, Stand oder Double?";
@@ -336,6 +391,7 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
     if (!bjState || bjState.finished || bjState.player.length !== 2) return;
     const ok = await onCasinoSettle(-bjState.bet, { betForJackpot: bjState.bet });
     if (!ok) return;
+    addCasinoStat(me.uid, { wagered: bjState.bet });
     bjState.bet *= 2;
     bjState.player.push(bjState.deck.pop());
     finishBj();
@@ -359,10 +415,11 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
     else if (roulettePick.type === "black" && n !== 0 && !RED_NUMS.has(n)) mult = 2;
     else if (roulettePick.type === "even" && n !== 0 && n % 2 === 0) mult = 2;
     else if (roulettePick.type === "odd" && n % 2 === 1) mult = 2;
-    else if (roulettePick.type === "green" && n === 0) mult = 14;
+    else if (roulettePick.type === "green" && n === 0) mult = 32;
     else if (roulettePick.type === "exact" && n === roulettePick.num) mult = 35;
 
     const payout = bet * mult;
+    addCasinoStat(me.uid, { rounds: 1, wagered: bet, won: payout });
     lastMsg = `🎡 Kugel fällt auf ${color} ${n}! ${payout > 0 ? `Treffer! +${payout.toLocaleString("de-DE")} €!` : "Leider daneben."}`;
     if (payout > 0) await onCasinoSettle(payout, { msg: lastMsg, win: true });
     else showToast?.(lastMsg, "err");
@@ -375,8 +432,9 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
     const bet = syncBet();
     const ok = await onCasinoSettle(-bet, { betForJackpot: bet });
     if (!ok) return;
+    addCasinoStat(me.uid, { rounds: 1, wagered: bet });
     const r = Math.random();
-    const crashAt = r < 0.05 ? 1.0 : Number(Math.min(12, 0.96 / (1 - r)).toFixed(2));
+    const crashAt = r < 0.07 ? 1.0 : Number(Math.min(10, 0.95 / (1 - r)).toFixed(2));
     crashState = { bet, mult: 1.0, crashAt, active: true, timer: null };
     lastMsg = "📈 Rakete gestartet! Rechtzeitig auszahlen!";
     crashState.timer = setInterval(() => {
@@ -404,6 +462,7 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
     const payout = Math.round(crashState.bet * crashState.mult);
     const m = crashState.mult;
     crashState = null;
+    addCasinoStat(me.uid, { won: payout });
     lastMsg = `📈 Ausgezahlt bei ${m.toFixed(2)}× → +${payout.toLocaleString("de-DE")} €!`;
     await onCasinoSettle(payout, { msg: lastMsg, win: true });
     rerender();
@@ -423,14 +482,17 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
       const r3 = SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)];
       slotReels = [r1, r2, r3];
       if (r1 === "7️⃣" && r2 === "7️⃣" && r3 === "7️⃣") {
-        totalWin += bet * 5;
+        totalWin += bet * 6;
         hitJackpot = true;
       } else if (r1 === r2 && r2 === r3) {
-        totalWin += bet * 3;
-      } else if (r1 === r2 || r2 === r3 || r1 === r3) {
-        totalWin += Math.round(bet * 1.35);
+        totalWin += Math.round(bet * 3.5);
+      } else {
+        const sevens = slotReels.filter((x) => x === "7️⃣").length;
+        const gems = slotReels.filter((x) => x === "💎").length;
+        if (sevens >= 2 || gems >= 2) totalWin += Math.round(bet * 1.4);
       }
     }
+    addCasinoStat(me.uid, { rounds: spins, wagered: totalCost, won: totalWin });
     lastMsg = hitJackpot
       ? `🎰 JACKPOT 7️⃣7️⃣7️⃣! +${totalWin.toLocaleString("de-DE")} € + NEON-JACKPOT!`
       : totalWin > 0
@@ -460,6 +522,7 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
     else if (dicePick.type === "high" && roll >= 4) mult = 1.9;
     else if (dicePick.type === "exact" && roll === dicePick.num) mult = 5.5;
     const payout = Math.round(bet * mult);
+    addCasinoStat(me.uid, { rounds: 1, wagered: bet, won: payout });
     lastMsg = `🎲 Gewürfelt: ${roll}! ${payout > 0 ? `Gewonnen: +${payout.toLocaleString("de-DE")} €!` : "Leider verloren."}`;
     if (payout > 0) await onCasinoSettle(payout, { msg: lastMsg, win: true });
     else showToast?.(lastMsg, "err");
@@ -468,7 +531,7 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
 
   // --- RUSSIAN ROULETTE ---
   const pullTrigger = async () => {
-    const mults = [1, 1.4, 1.9, 2.6, 3.6, 5.0];
+    const mults = [1, 1.15, 1.45, 1.90, 2.75, 4.50];
     if (rrState.step === rrState.chamberBullet) {
       rrState = null;
       lastMsg = "🔫 PENG! Du hast die Kugel erwischt — 90s Krankenhaus!";
@@ -480,6 +543,7 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
     if (rrState.step >= 5) {
       const payout = Math.round(rrState.bet * mults[5]);
       rrState = null;
+      addCasinoStat(me.uid, { won: payout });
       lastMsg = `🔫 ALLE 5 KAMMERN ÜBERLEBT! +${payout.toLocaleString("de-DE")} €!`;
       await onCasinoSettle(payout, { msg: lastMsg, win: true });
       rerender();
@@ -492,6 +556,7 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
     const bet = syncBet();
     const ok = await onCasinoSettle(-bet, { betForJackpot: bet });
     if (!ok) return;
+    addCasinoStat(me.uid, { rounds: 1, wagered: bet });
     rrState = { bet, step: 0, chamberBullet: Math.floor(Math.random() * 6), active: true };
     pullTrigger();
   });
@@ -500,13 +565,37 @@ export function renderCasinoView({ container, me, maxBet = DEFAULT_CASINO_MAX_BE
   });
   container.querySelector("#rr-cashout")?.addEventListener("click", async () => {
     if (!rrState?.active) return;
-    const mults = [1, 1.4, 1.9, 2.6, 3.6, 5.0];
+    const mults = [1, 1.15, 1.45, 1.90, 2.75, 4.50];
     const payout = Math.round(rrState.bet * mults[Math.min(rrState.step, mults.length - 1)]);
     rrState = null;
+    addCasinoStat(me.uid, { won: payout });
     lastMsg = `🔫 Rechtzeitig ausgestiegen! +${payout.toLocaleString("de-DE")} €!`;
     await onCasinoSettle(payout, { msg: lastMsg, win: true });
     rerender();
   });
+
+  // --- GLÜCKSRAD ---
+  const spinWheel = async (isFree) => {
+    if (!isFree) {
+      const ok = await onCasinoSettle(-1500, { betForJackpot: 1500 });
+      if (!ok) return;
+    } else {
+      const todayKey = new Date().toISOString().slice(0, 10);
+      localStorage.setItem(`cc_wheel_day_${me.uid}`, todayKey);
+    }
+    const r = Math.random();
+    let cashPrize = 100;
+    let label = "🎁 Trostpreis (+100 €)";
+    if (r < 0.08) { cashPrize = 2500; label = "💎 Hauptgewinn (+2.500 €)"; }
+    else if (r < 0.25) { cashPrize = 1200; label = "💰 Gold-Feld (+1.200 €)"; }
+    else if (r < 0.55) { cashPrize = 500; label = "💵 Silber-Feld (+500 €)"; }
+    addCasinoStat(me.uid, { rounds: 1, wagered: isFree ? 0 : 1500, won: cashPrize });
+    lastMsg = `🎁 Glücksrad dreht... ${label}!`;
+    await onCasinoSettle(cashPrize, { msg: lastMsg, win: cashPrize >= 500 });
+    rerender();
+  };
+  container.querySelector("#wheel-spin-free")?.addEventListener("click", () => spinWheel(true));
+  container.querySelector("#wheel-spin-paid")?.addEventListener("click", () => spinWheel(false));
 }
 
 export function resolveCasinoGame(game, bet) {

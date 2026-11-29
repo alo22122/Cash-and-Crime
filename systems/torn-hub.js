@@ -8,7 +8,7 @@ import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
 import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=41";
 import { renderMissionsView, MISSIONS, DUKE_DAILY_CONTRACTS, CREDIT_SHOP } from "./missions.js?v=41";
-import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET, getCasinoJackpot, addCasinoJackpot, resetCasinoJackpot } from "./casino.js?v=41";
+import { renderCasinoView, resolveCasinoGame, DEFAULT_CASINO_MAX_BET, getCasinoJackpot, addCasinoJackpot, resetCasinoJackpot } from "./casino.js?v=45";
 import { renderSocialView } from "./social.js?v=41";
 import { renderAdminView } from "./admin.js";
 import { openSkillChallenge } from "./skill-challenge.js?v=30";

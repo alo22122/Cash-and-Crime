@@ -13,7 +13,7 @@ import {
   getUid
 } from "./firebase-service.js";
 import { startHackMinigame, startSafeMinigame, runCrashRound } from "./minigames.js";
-import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=44";
+import { initTornHub, renderTornHub } from "./systems/torn-hub.js?v=45";
 import { CITY_STOCKS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, MEDS, DRUGS, TOOLS, LOOT_ITEMS, RESOURCES, INTERMEDIATES } from "./data/catalog.js?v=40";
 import { BOOSTERS } from "./systems/npc-shop.js?v=44";
 import { getHouseMaxEnergy } from "./systems/factions.js";
@@ -76,6 +76,10 @@ function calcNetWorth(p) {
 
 function showToast(msg, type = "ok") {
   const area = document.getElementById("toast-area");
+  if (!area) return;
+  while (area.children.length >= 3) {
+    area.lastElementChild.remove();
+  }
   const el = document.createElement("div");
   el.className = `toast ${type}`;
   el.textContent = msg;

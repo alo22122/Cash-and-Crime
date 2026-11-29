@@ -406,21 +406,34 @@ input:focus, select:focus {
 
 /* TOAST */
 .toast-area {
-  margin-bottom: 0.75rem;
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+  max-width: 380px;
+  width: calc(100vw - 36px);
+  pointer-events: none;
+  margin-bottom: 0;
 }
 
 .toast {
-  padding: 0.65rem 0.9rem;
+  padding: 0.7rem 1rem;
   border-radius: var(--radius-sm);
   font-size: 0.88rem;
-  font-weight: 500;
-  margin-bottom: 0.4rem;
+  font-weight: 600;
+  margin-bottom: 0;
   border: 1px solid var(--border);
-  background: var(--bg-elevated);
+  background: rgba(15, 20, 30, 0.96);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
 }
-.toast.ok { border-color: var(--green); color: var(--green); background: var(--green-soft); }
-.toast.err { border-color: var(--red); color: var(--red); background: var(--red-soft); }
-.toast.warn { border-color: var(--gold); color: var(--gold); background: var(--gold-soft); }
+.toast.ok { border-color: var(--green); color: #86efac; background: rgba(16, 42, 28, 0.96); }
+.toast.err { border-color: var(--red); color: #fca5a5; background: rgba(48, 16, 22, 0.96); }
+.toast.warn { border-color: var(--gold); color: #fde047; background: rgba(46, 36, 14, 0.96); }
 
 /* CARDS & GRIDS */
 .card-grid {
