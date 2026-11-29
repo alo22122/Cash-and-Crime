@@ -332,6 +332,11 @@ export function respawnMapLootSpot(lootId) {
   mapLootSpots = mapLootSpots.map((s) => (s.id === lootId ? { ...s, x: pick.x, y: pick.y } : s));
 }
 
+export function getActiveConvoyDistrict() {
+  const slot = Math.floor(Date.now() / (15 * 60 * 1000)) % MAP_DISTRICTS.length;
+  return MAP_DISTRICTS[slot];
+}
+
 export function renderCityMapView({
   container,
   me,
@@ -342,7 +347,8 @@ export function renderCityMapView({
   onBossDuelDistrict,
   onFortifyDistrict,
   onClaimDistrictTaxes,
-  onCollectMapLoot
+  onCollectMapLoot,
+  onRaidConvoy
 }) {
   // Dichte monochrome Satelliten-Häuserblöcke wie im Referenzbild
   const blocks = [];
@@ -363,6 +369,8 @@ export function renderCityMapView({
   const totalTax = ownedDistricts.reduce((sum, d) => sum + d.tax, 0);
   const taxCdSec = Math.max(0, Math.ceil(((me?.districtTaxCooldownUntil || 0) - Date.now()) / 1000));
   const lootCdSec = Math.max(0, Math.ceil(((me?.mapLootCooldownUntil || 0) - Date.now()) / 1000));
+  const convoyDist = getActiveConvoyDistrict();
+  const convoyCdSec = Math.max(0, Math.ceil(((me?.convoyCooldownUntil || 0) - Date.now()) / 1000));
 
   const districtShapes = MAP_DISTRICTS.map((d) => {
     const owner = territoryOwners[d.id];
@@ -468,9 +476,30 @@ export function renderCityMapView({
           ${districtShapes}
           <!-- Zufällige Stadt-Funde -->
           ${lootPins}
+          <!-- Aktiver Drogen- & Waffen-Konvoi -->
+          ${convoyDist ? `
+            <g class="svg-convoy" style="cursor:pointer;">
+              <circle cx="${convoyDist.pinX}" cy="${convoyDist.pinY - 18}" r="13" fill="rgba(239,68,68,0.28)" stroke="#ef4444" stroke-width="2" />
+              <text x="${convoyDist.pinX}" y="${convoyDist.pinY - 13}" text-anchor="middle" font-size="13">🚛</text>
+            </g>
+          ` : ""}
         </svg>
       </div>
     </div>
+
+    ${convoyDist ? `
+      <div class="card" style="margin-top:0.85rem;border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.08)">
+        <div class="card-head" style="flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <h4 style="margin:0">🚛 Live-Event: Drogen- &amp; Waffen-Konvoi in ${convoyDist.name}!</h4>
+            <span class="muted" style="font-size:0.82rem">Enthält Koks/Xanax, Stahlplatten &amp; 2.500–6.000 € Cash (-10 Energy + Skill-Check)</span>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" id="btn-raid-convoy" ${convoyCdSec > 0 ? "disabled" : ""}>
+            ${convoyCdSec > 0 ? `⏳ Cooldown (${convoyCdSec}s)` : "🔫 Konvoi überfallen (-10 En)"}
+          </button>
+        </div>
+      </div>
+    ` : ""}
 
     <!-- INTERAKTIVES BEZIRKS- & CLAN-KRIEG-PANEL -->
     <div class="card" style="margin-top:0.85rem;border-color:rgba(245,196,81,0.45);">
@@ -579,5 +608,11 @@ export function renderCityMapView({
   });
   document.getElementById("btn-claim-dist-taxes")?.addEventListener("click", () => {
     if (onClaimDistrictTaxes) onClaimDistrictTaxes();
+  });
+  document.getElementById("btn-raid-convoy")?.addEventListener("click", () => {
+    if (onRaidConvoy) onRaidConvoy(convoyDist);
+  });
+  container.querySelector(".svg-convoy")?.addEventListener("click", () => {
+    if (onRaidConvoy) onRaidConvoy(convoyDist);
   });
 }

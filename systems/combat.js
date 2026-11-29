@@ -122,7 +122,10 @@ export function renderCombatView({
   onFinishFight,
   onRevivePlayer,
   onSpy,
-  onPlaceBounty
+  onPlaceBounty,
+  onJoinArena,
+  onClaimArenaPrize,
+  onPlaceHitman
 }) {
   const hosp = isHospitalized(me);
   const hospSec = getHospitalRemainingSec(me);
@@ -340,8 +343,29 @@ export function renderCombatView({
   }
   html += `</div></div>`;
 
-  // 4. Kopfgeld-Board + NPC-Unterwelt-Bosse + PvP-Ziele
+  // 4. Arena-Liga + Kopfgeld-Board + Hitman-Verträge + NPC-Bosse + PvP-Ziele
   const others = Object.values(players || {}).filter((p) => p.uid !== me.uid);
+  const arenaPool = Math.max(10000, Number(localStorage.getItem("cc_arena_pool") || 10000));
+  const arenaRanked = Object.values(players || {}).filter((p) => p.inArena).sort((a, b) => (b.arenaPoints || 0) - (a.arenaPoints || 0));
+  const myArenaPts = me.arenaPoints || 0;
+
+  html += `
+    <div class="card" style="border-color:rgba(245,196,81,0.4)">
+      <div class="card-head">
+        <h4>🏆 Klassen-Turnier &amp; Arena-Liga</h4>
+        <span class="badge" style="color:#f5c451">Preispool: ${arenaPool.toLocaleString("de-DE")} €</span>
+      </div>
+      <p class="subtitle" style="margin-bottom:8px">Melde dich für 1.000 € an! Jeder PvP-Sieg bringt <strong>+15 Arena-Punkte</strong>. Ab 100 Punkten kannst du den Preispool abräumen!</p>
+      <div class="btn-row" style="margin-bottom:8px">
+        ${!me.inArena
+          ? `<button class="btn btn-gold btn-sm" id="btn-join-arena">🎫 Turnier-Anmeldung (1.000 €)</button>`
+          : `<span class="badge" style="color:#4ade80">✓ Angemeldet · Deine Punkte: ${myArenaPts}/100</span>`}
+        ${me.inArena && myArenaPts >= 100 ? `<button class="btn btn-primary btn-sm" id="btn-claim-arena">🏆 Liga-Preispool abholen (${arenaPool.toLocaleString("de-DE")} €)</button>` : ""}
+      </div>
+      ${arenaRanked.length ? `<div class="resource-chips">${arenaRanked.slice(0, 5).map((p, i) => `<span class="chip">#${i + 1} ${p.name}: <strong>${p.arenaPoints || 0} Pkt</strong></span>`).join("")}</div>` : ""}
+    </div>
+  `;
+
   const activeBounties = Object.values(players || {}).filter((p) => (p.bounty || 0) > 0 && p.uid !== me.uid);
   if (activeBounties.length > 0) {
     html += `<div class="card"><h4>🎯 Kopfgeld-Jäger-Board (${activeBounties.length} aktiv)</h4><div class="list-grid">`;
@@ -363,9 +387,27 @@ export function renderCombatView({
     html += `</div></div>`;
   }
 
+  const activeHitman = Object.values(players || {}).filter((p) => (p.hitmanBounty || 0) > 0 && p.uid !== me.uid);
+  if (activeHitman.length > 0) {
+    html += `<div class="card" style="border-color:rgba(168,85,247,0.45)"><h4>🕵️ Geheime Hitman-Verträge (Ziel ins Krankenhaus schicken!)</h4><div class="list-grid">`;
+    for (const h of activeHitman) {
+      const hHosp = isHospitalized(h);
+      html += `
+        <div class="list-item">
+          <div>🕵️ <strong>${h.name}</strong> — <span class="muted">Auftrag: Krankenhaus</span></div>
+          <div class="btn-row">
+            <span class="badge" style="color:#a855f7">${h.hitmanBounty.toLocaleString("de-DE")} € Vertrag</span>
+            <button class="btn btn-danger btn-sm btn-attack" data-uid="${h.uid}" ${hosp || hHosp || activeFight ? "disabled" : ""}>🗡️ Ausführen (-10 En)</button>
+          </div>
+        </div>
+      `;
+    }
+    html += `</div></div>`;
+  }
+
   html += `
     <div class="card">
-      <h4>👹 NPC-Unterwelt-Bosse (Immer verfügbar · -10 Energy)</h4>
+      <h4>👹 NPC-Unterwelt-Bosse (Immer verfügbar · -10 Energy · Chance auf 📦 Schwarze Kiste!)</h4>
       <div class="crime-grid" style="margin-top:8px">
         ${NPC_BOSSES.map((b) => `
           <div class="crime-item">
@@ -388,13 +430,14 @@ export function renderCombatView({
           ${target.gangName ? `<span class="badge" style="color:${target.gangColor || "#f5c451"}">🏴‍☠️ ${target.gangName}</span>` : ""}
           ${targetHosp ? `<span class="badge">🏥 Krankenhaus (${getHospitalRemainingSec(target)}s)</span>` : ""}
           ${target.bounty ? `<span class="badge" style="color:#f5c451">🎯 ${target.bounty.toLocaleString("de-DE")} €</span>` : ""}
+          ${target.hitmanBounty ? `<span class="badge" style="color:#a855f7">🕵️ ${target.hitmanBounty.toLocaleString("de-DE")} €</span>` : ""}
         </div>
         <div class="btn-row">
           <button class="btn btn-danger btn-sm btn-attack" data-uid="${target.uid}" ${hosp || targetHosp || activeFight ? "disabled" : ""}>Kampf starten</button>
           ${targetHosp && canRevive ? `<button class="btn btn-primary btn-sm btn-revive" data-uid="${target.uid}">🚑 Revive (-25 Energy)</button>` : ""}
           <button class="btn btn-ghost btn-sm btn-spy" data-uid="${target.uid}">Spionieren (500 €)</button>
           <button class="btn btn-ghost btn-sm btn-bounty" data-uid="${target.uid}" data-amt="5000">+5k € Kopfgeld</button>
-          <button class="btn btn-ghost btn-sm btn-bounty" data-uid="${target.uid}" data-amt="25000">+25k € Kopfgeld</button>
+          <button class="btn btn-ghost btn-sm btn-hitman" data-uid="${target.uid}">🕵️ Hitman (+15k €)</button>
         </div>
       </div>
     `;
@@ -423,4 +466,7 @@ export function renderCombatView({
   container.querySelectorAll(".btn-revive").forEach((b) => b.addEventListener("click", () => onRevivePlayer(b.dataset.uid)));
   container.querySelectorAll(".btn-spy").forEach((b) => b.addEventListener("click", () => onSpy(b.dataset.uid)));
   container.querySelectorAll(".btn-bounty").forEach((b) => b.addEventListener("click", () => onPlaceBounty(b.dataset.uid, Number(b.dataset.amt || 10000))));
+  container.querySelector("#btn-join-arena")?.addEventListener("click", () => onJoinArena && onJoinArena());
+  container.querySelector("#btn-claim-arena")?.addEventListener("click", () => onClaimArenaPrize && onClaimArenaPrize());
+  container.querySelectorAll(".btn-hitman").forEach((b) => b.addEventListener("click", () => onPlaceHitman && onPlaceHitman(b.dataset.uid, 15000)));
 }

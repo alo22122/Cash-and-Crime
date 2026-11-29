@@ -3,7 +3,7 @@ import { updatePlayer, addEvent, resetDemoState, createMarketListing } from "../
 import { RESOURCES, INTERMEDIATES, SUPPLIERS, TOOLS, LOOT_ITEMS, MINING_RIGS, WEAPONS_PRIMARY, WEAPONS_MELEE, WEAPONS_THROWABLE, ARMOR_BODY, ARMOR_HELMET, AMMO_TYPES, WEAPON_MODS, WEAPON_RARITIES, MEDS, DRUGS, HAPPY_ITEMS, COUNTRIES } from "../data/catalog.js?v=24";
 import { renderCrimesView, resolveCrimeExecution, getBailCost, calcLevelFromXp, getCrimeMinigameMode, isJailed, getJailRemainingSec } from "./crimes.js?v=30";
 import { renderEconomyView, resolveGather, canAffordRecipe, consumeRecipe, getCraftReqLevel, MATERIAL_CRAFTABLES } from "./economy.js?v=32";
-import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=30";
+import { renderCombatView, GYMS, NPC_BOSSES, DRUG_COOLDOWN_MS, calcBattlePower, getHappyBonusMult, startTurnFight, getActiveFight, clearTurnFight, isHospitalized, getHospitalRemainingSec } from "./combat.js?v=34";
 import { renderTravelView, TRAVEL_COUNTRIES, COUNTRY_REQ_LEVEL } from "./travel.js?v=30";
 import { renderJobsView, JOBS, COURSES } from "./jobs.js";
 import { renderFactionsAndEmpireView, HOUSING_TIERS, HOUSE_ROOMS, DRUG_RECIPES, COMPANIES, getHouseMaxEnergy } from "./factions.js?v=28";
@@ -13,11 +13,11 @@ import { renderSocialView } from "./social.js";
 import { renderAdminView } from "./admin.js";
 import { openSkillChallenge } from "./skill-challenge.js?v=30";
 import { renderTutorialBanner } from "./tutorial.js";
-import { renderCityMapView, conquerDistrictForGang, sabotageDistrict, forceTakeoverDistrict, fortifyDistrict, getTerritoryOwner, getGangOwnedDistricts, respawnMapLootSpot, MAP_DISTRICTS, resetAllTerritories } from "./city-map.js?v=24";
+import { renderCityMapView, conquerDistrictForGang, sabotageDistrict, forceTakeoverDistrict, fortifyDistrict, getTerritoryOwner, getGangOwnedDistricts, respawnMapLootSpot, MAP_DISTRICTS, resetAllTerritories } from "./city-map.js?v=34";
 import { playSound, toggleSound, isSoundEnabled } from "./sound.js";
 import { renderExtrasView } from "./extras.js";
 import { renderSkillsView, addSkillXp, getSkillLevel } from "./skills.js";
-import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=32";
+import { renderNpcShopAndInventoryView, BOOSTERS, NPC_BASIC_GEAR, NPC_STARTER_TOOLS, HOURLY_LIMIT, BOOSTER_COOLDOWN_MS, getHourlyShopCount, getBoosterCooldownSec } from "./npc-shop.js?v=34";
 import { renderCityCompleteView, PROPERTY_STAFF } from "./city-complete.js";
 import { renderCraftingTableView } from "./crafting.js?v=31";
 import { renderPlantationView, PLANT_STRAINS, getPotProgress, getQualityLabel, getWaterCooldownSec, MAX_WATER_PER_POT, stopPlantationTimer } from "./plantation.js?v=24";
@@ -698,6 +698,38 @@ export function renderTornHub({ getState, showToast, force = false }) {
         await updatePlayer(me.uid, patch);
         showToast(msg, "ok");
         renderTornHub({ getState, showToast, force: true });
+      },
+      onRaidConvoy: async (convoyDist) => {
+        if (Date.now() < (me.convoyCooldownUntil || 0)) return showToast("Konvoi-Überfall noch im Cooldown!", "err");
+        const curEn = me.energy ?? 100;
+        if (curEn < 10) return showToast("10 Energy benötigt!", "err");
+        openSkillChallenge({
+          title: `🚛 Konvoi-Überfall in ${convoyDist?.name || "Neon-City"} (-10 Energy)`,
+          difficulty: 2,
+          mode: "timing",
+          onSuccess: async () => {
+            const cashGain = 2500 + Math.floor(Math.random() * 3500);
+            const drugs = { ...(me.drugs || {}), coke: (me.drugs?.coke || 0) + 1 };
+            const intermediates = { ...(me.intermediates || {}), steelPlates: (me.intermediates?.steelPlates || 0) + 2 };
+            playSound("win");
+            await updatePlayer(me.uid, {
+              energy: curEn - 10,
+              cash: (me.cash || 0) + cashGain,
+              drugs,
+              intermediates,
+              convoyCooldownUntil: Date.now() + 180000
+            });
+            await addEvent(`🚛 ${me.name} überfällt den Drogen- & Waffen-Konvoi in ${convoyDist?.name || "Neon-City"}!`);
+            showToast(`🚛 Konvoi geplündert! +${cashGain.toLocaleString("de-DE")} €, +1 Koks & +2 Stahlplatten!`, "ok");
+            renderTornHub({ getState, showToast, force: true });
+          },
+          onFail: async () => {
+            playSound("siren");
+            await updatePlayer(me.uid, { energy: curEn - 10, convoyCooldownUntil: Date.now() + 120000, hp: Math.max(15, (me.hp ?? 100) - 20) });
+            showToast("🚨 Konvoi-Wachen haben dich zurückgeschlagen! -20 HP", "err");
+            renderTornHub({ getState, showToast, force: true });
+          }
+        });
       }
     });
   } else if (activeSub === "skills") {
@@ -834,6 +866,42 @@ export function renderTornHub({ getState, showToast, force = false }) {
         await updatePlayer(me.uid, { [cfg.bucket]: nextBucket });
         await createMarketListing({ sellerUid: me.uid, sellerName: me.name, itemKey: id, itemName: cfg.def?.name || id, price });
         showToast(`${cfg.def?.name || id} für ${price.toLocaleString("de-DE")} € auf den Marktplatz gestellt!`, "ok");
+      },
+      onRepairWeapon: async (slot) => {
+        if (slot !== "primary" && slot !== "melee") return;
+        const needIron = me.job === "mechanic" ? 1 : 2;
+        const haveIron = me.resources?.iron || 0;
+        if (haveIron < needIron) return showToast(`${needIron}× Eisen zum Reparieren benötigt!`, "err");
+        const resources = { ...(me.resources || {}), iron: haveIron - needIron };
+        const weaponDurability = { ...(me.weaponDurability || { primary: 100, melee: 100 }), [slot]: 100 };
+        playSound("win");
+        await updatePlayer(me.uid, { resources, weaponDurability });
+        showToast(`🔧 Waffe zu 100% repariert (-${needIron}× Eisen)!`, "ok");
+      },
+      onOpenCrate: async () => {
+        if ((me.blackCrates || 0) < 1) return showToast("Keine Schwarze Kiste vorhanden!", "err");
+        if ((me.inventory?.lockpick || 0) < 1) return showToast("1× Dietrich-Set zum Öffnen benötigt!", "err");
+        const inventory = { ...(me.inventory || {}), lockpick: me.inventory.lockpick - 1 };
+        const crates = me.blackCrates - 1;
+        const r = Math.random();
+        const patch = { blackCrates: crates, inventory };
+        let msg = "";
+        if (r < 0.35) {
+          const mods = Object.values(WEAPON_MODS);
+          const pick = mods[Math.floor(Math.random() * mods.length)];
+          patch.weaponMods = { ...(me.weaponMods || {}), [pick.id]: true };
+          msg = `📦 Kiste geöffnet: Seltener Waffen-Mod "${pick.name}" gefunden!`;
+        } else if (r < 0.70) {
+          patch.drugs = { ...(me.drugs || {}), xanax: (me.drugs?.xanax || 0) + 2 };
+          msg = `📦 Kiste geöffnet: 2× Xanax gefunden!`;
+        } else {
+          const cashBonus = 8000 + Math.floor(Math.random() * 12000);
+          patch.cash = (me.cash || 0) + cashBonus;
+          msg = `📦 Kiste geöffnet: +${cashBonus.toLocaleString("de-DE")} € Schwarzgeld-Bündel!`;
+        }
+        playSound("win");
+        await updatePlayer(me.uid, patch);
+        showToast(msg, "ok");
       },
       onUseMed: async (id) => {
         const m = MEDS[id];
@@ -1102,12 +1170,13 @@ export function renderTornHub({ getState, showToast, force = false }) {
               nerve: curNv - mh.nerve,
               cash: (me.cash || 0) + gain,
               inventory: inv,
+              blackCrates: (me.blackCrates || 0) + 1,
               heat: Math.min(100, (me.heat || 0) + 18),
               megaHeistCooldownUntil: Date.now() + 90000,
               xp: (me.xp || 0) + 250 * mh.diff
             });
             await addEvent(`💎 ${me.name} zieht "${mh.name}" durch und erbeutet ${gain.toLocaleString("de-DE")} €!`);
-            showToast(`MEGA-HEIST GEGLÜCKT! +${gain.toLocaleString("de-DE")} €!`, "ok");
+            showToast(`MEGA-HEIST GEGLÜCKT! +${gain.toLocaleString("de-DE")} € + 1× 📦 Schwarze Kiste!`, "ok");
             renderTornHub({ getState, showToast, force: true });
           },
           onFail: async () => {
@@ -1591,17 +1660,24 @@ export function renderTornHub({ getState, showToast, force = false }) {
           const ammoType = w.ammoType || "standard";
           if ((me.ammo?.[ammoType] || 0) < 1) return showToast(`Keine ${AMMO_TYPES[ammoType].name} mehr!`, "err");
           const ammo = { ...(me.ammo || {}), [ammoType]: me.ammo[ammoType] - 1 };
-          await updatePlayer(me.uid, { ammo });
+          const dur = Math.max(0, (me.weaponDurability?.primary ?? 100) - 3);
+          const weaponDurability = { ...(me.weaponDurability || { primary: 100, melee: 100 }), primary: dur };
+          await updatePlayer(me.uid, { ammo, weaponDurability });
+          const durMult = dur <= 0 ? 0.2 : dur < 30 ? 0.55 : 1.0;
           const upgMult = 1 + (me.weaponUpgrades?.primary || 0) * 0.12;
-          dmg = Math.round((w.dmg * upgMult + modDmg + (me.stats?.str || 10) * 0.5) * AMMO_TYPES[ammoType].dmgMult);
-          label = w.name;
+          dmg = Math.round((w.dmg * upgMult + modDmg + (me.stats?.str || 10) * 0.5) * AMMO_TYPES[ammoType].dmgMult * durMult);
+          label = `${w.name}${dur <= 0 ? " (KAPUTT!)" : dur < 30 ? " (Abgenutzt)" : ""}`;
         } else if (move === "secondary") {
           dmg = Math.round(14 + modDmg * 0.5 + (me.stats?.str || 10) * 0.35);
           label = "Backup-Pistole";
         } else if (move === "melee" && eq.melee) {
           const w = WEAPONS_MELEE[eq.melee];
-          dmg = Math.round(w.dmg + (me.stats?.str || 10) * 0.45);
-          label = w.name;
+          const dur = Math.max(0, (me.weaponDurability?.melee ?? 100) - 3);
+          const weaponDurability = { ...(me.weaponDurability || { primary: 100, melee: 100 }), melee: dur };
+          await updatePlayer(me.uid, { weaponDurability });
+          const durMult = dur <= 0 ? 0.25 : dur < 30 ? 0.6 : 1.0;
+          dmg = Math.round((w.dmg + (me.stats?.str || 10) * 0.45) * durMult);
+          label = `${w.name}${dur <= 0 ? " (KAPUTT!)" : ""}`;
         } else if (move === "throwable" && eq.throwable) {
           const w = WEAPONS_THROWABLE[eq.throwable];
           dmg = Math.round(w.dmg + 15);
@@ -1657,33 +1733,38 @@ export function renderTornHub({ getState, showToast, force = false }) {
         const sk = addSkillXp(me, "combat", 45);
         if (outcome === "npc_claim" && f.isNpc) {
           const newXp = (me.xp || 0) + (f.npcXp || 50);
+          const gotCrate = Math.random() < 0.45;
           playSound("win");
           await updatePlayer(me.uid, {
             cash: (me.cash || 0) + (f.npcReward || 1000),
             xp: newXp,
             level: Math.max(me.level || 1, calcLevelFromXp(newXp)),
             pvpWins: (me.pvpWins || 0) + 1,
+            blackCrates: (me.blackCrates || 0) + (gotCrate ? 1 : 0),
             rpgSkills: sk.rpgSkills
           });
-          showToast(`🏆 ${f.targetName} besiegt! +${(f.npcReward || 0).toLocaleString("de-DE")} € & +${f.npcXp} XP!`, "ok");
+          showToast(`🏆 ${f.targetName} besiegt! +${(f.npcReward || 0).toLocaleString("de-DE")} € & +${f.npcXp} XP${gotCrate ? " + 1× 📦 Schwarze Kiste!" : ""}`, "ok");
         } else if (target) {
           const bountyClaim = target.bounty || 0;
           const isGangWar = Boolean(me.gangName && target.gangName && me.gangName !== target.gangName);
           const warPatch = isGangWar ? { gangWarPoints: (me.gangWarPoints || 0) + 10, gangBank: (me.gangBank || 0) + 2500 } : {};
+          const arenaPatch = me.inArena ? { arenaPoints: (me.arenaPoints || 0) + 15 } : {};
           const warMsg = isGangWar ? " (+10 🔥 Kriegs-Punkte!)" : "";
 
           if (outcome === "mug") {
             const lossMult = target.houseUpgrades?.guard ? 0.35 : 0.50;
             const steal = Math.round((target.cash || 0) * lossMult) + bountyClaim;
-            await updatePlayer(me.uid, { cash: (me.cash || 0) + steal, pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills, ...warPatch });
+            await updatePlayer(me.uid, { cash: (me.cash || 0) + steal, pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills, ...warPatch, ...arenaPatch });
             await updatePlayer(target.uid, { cash: Math.max(0, (target.cash || 0) - Math.round((target.cash || 0) * lossMult)), bounty: 0, hospitalUntil: Date.now() + 60000 });
             await addEvent(`💰 ${me.name} hat ${target.name} ausgeraubt (+${steal.toLocaleString("de-DE")} €)!${warMsg}`);
             showToast(`Ausgeraubt! +${steal.toLocaleString("de-DE")} €${warMsg}`, "ok");
           } else if (outcome === "hosp") {
-            await updatePlayer(me.uid, { cash: (me.cash || 0) + bountyClaim, pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills, ...warPatch });
-            await updatePlayer(target.uid, { bounty: 0, hospitalUntil: Date.now() + 300000 });
-            await addEvent(`🏥 ${me.name} hat ${target.name} für 5 Min. ins Krankenhaus geschickt!${bountyClaim ? ` (+${bountyClaim.toLocaleString("de-DE")} € Kopfgeld)` : ""}${warMsg}`);
-            showToast(`${target.name} liegt für 5 Min. im Krankenhaus!${bountyClaim ? ` +${bountyClaim.toLocaleString("de-DE")} € Kopfgeld` : ""}${warMsg}`, "ok");
+            const hitmanClaim = target.hitmanBounty || 0;
+            const totalHospCash = bountyClaim + hitmanClaim;
+            await updatePlayer(me.uid, { cash: (me.cash || 0) + totalHospCash, pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills, ...warPatch, ...arenaPatch });
+            await updatePlayer(target.uid, { bounty: 0, hitmanBounty: 0, hospitalUntil: Date.now() + 300000 });
+            await addEvent(`🏥 ${me.name} hat ${target.name} für 5 Min. ins Krankenhaus geschickt!${totalHospCash ? ` (+${totalHospCash.toLocaleString("de-DE")} € Kopfgeld/Hitman)` : ""}${warMsg}`);
+            showToast(`${target.name} liegt für 5 Min. im Krankenhaus!${hitmanClaim ? ` +${hitmanClaim.toLocaleString("de-DE")} € Hitman-Vertrag!` : ""}${warMsg}`, "ok");
           } else if (outcome === "raid") {
             if (target.houseUpgrades?.guard) {
               playSound("siren");
@@ -1695,13 +1776,13 @@ export function renderTornHub({ getState, showToast, force = false }) {
             const stealCash = Math.round((target.cash || 0) * 0.15) + 2500 + bountyClaim;
             const res = { ...(me.resources || {}), plants: (me.resources?.plants || 0) + 5, iron: (me.resources?.iron || 0) + 5 };
             playSound("win");
-            await updatePlayer(me.uid, { cash: (me.cash || 0) + stealCash, hp: Math.max(10, (me.hp ?? 100) - alarmDmg), resources: res, pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills, ...warPatch });
+            await updatePlayer(me.uid, { cash: (me.cash || 0) + stealCash, hp: Math.max(10, (me.hp ?? 100) - alarmDmg), resources: res, pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills, ...warPatch, ...arenaPatch });
             if (bountyClaim > 0) await updatePlayer(target.uid, { bounty: 0 });
             await addEvent(`🏠 ${me.name} ist bei ${target.name} eingebrochen und hat Rohstoffe + ${stealCash.toLocaleString("de-DE")} € geplündert!${warMsg}`);
             showToast(`Haus-Einbruch geglückt! +${stealCash.toLocaleString("de-DE")} €${alarmDmg ? " (Alarmanlage: -20 HP)" : ""}${warMsg}`, "ok");
           } else {
             const newXp = (me.xp || 0) + 120;
-            await updatePlayer(me.uid, { cash: (me.cash || 0) + bountyClaim, xp: newXp, level: Math.max(me.level || 1, calcLevelFromXp(newXp)), pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills, ...warPatch });
+            await updatePlayer(me.uid, { cash: (me.cash || 0) + bountyClaim, xp: newXp, level: Math.max(me.level || 1, calcLevelFromXp(newXp)), pvpWins: (me.pvpWins || 0) + 1, rpgSkills: sk.rpgSkills, ...warPatch, ...arenaPatch });
             if (bountyClaim > 0) await updatePlayer(target.uid, { bounty: 0 });
             showToast(`Kampf beendet! +120 Bonus-XP${bountyClaim ? ` & +${bountyClaim.toLocaleString("de-DE")} € Kopfgeld` : ""}${warMsg}`, "ok");
           }
@@ -1734,6 +1815,36 @@ export function renderTornHub({ getState, showToast, force = false }) {
         await updatePlayer(targetUid, { bounty: (target.bounty || 0) + amt });
         await addEvent(`🎯 ${amt.toLocaleString("de-DE")} € Kopfgeld auf ${target.name} ausgesetzt!`);
         showToast(`${amt.toLocaleString("de-DE")} € Kopfgeld auf ${target.name} ausgesetzt!`, "ok");
+      },
+      onJoinArena: async () => {
+        if (me.inArena) return;
+        const spent = spendMoney(me, 1000);
+        if (!spent) return showToast("1.000 € Turnier-Gebühr benötigt!", "err");
+        const curPool = Math.max(10000, Number(localStorage.getItem("cc_arena_pool") || 10000));
+        localStorage.setItem("cc_arena_pool", String(curPool + 1000));
+        playSound("win");
+        await updatePlayer(me.uid, { ...spent, inArena: true, arenaPoints: me.arenaPoints || 0 });
+        showToast("🎫 Für die Arena-Liga angemeldet! Sammle 100 Punkte durch PvP-Siege!", "ok");
+      },
+      onClaimArenaPrize: async () => {
+        if (!me.inArena || (me.arenaPoints || 0) < 100) return showToast("100 Arena-Punkte benötigt!", "err");
+        const pool = Math.max(10000, Number(localStorage.getItem("cc_arena_pool") || 10000));
+        localStorage.setItem("cc_arena_pool", "10000");
+        playSound("win");
+        await updatePlayer(me.uid, { cash: (me.cash || 0) + pool, arenaPoints: 0, inArena: false });
+        await addEvent(`🏆 ${me.name} gewinnt das Arena-Turnier und räumt ${pool.toLocaleString("de-DE")} € ab!`);
+        showToast(`🏆 ARENA-TURNIER GEWONNEN! +${pool.toLocaleString("de-DE")} €!`, "ok");
+      },
+      onPlaceHitman: async (targetUid, amount = 15000) => {
+        const target = st.players[targetUid];
+        const amt = Math.max(5000, Number(amount) || 15000);
+        const spent = spendMoney(me, amt);
+        if (!spent || !target) return showToast(`${amt.toLocaleString("de-DE")} € für Hitman-Vertrag benötigt!`, "err");
+        playSound("coin");
+        await updatePlayer(me.uid, spent);
+        await updatePlayer(targetUid, { hitmanBounty: (target.hitmanBounty || 0) + amt });
+        await addEvent(`🕵️ Ein anonymer Hitman-Vertrag (${amt.toLocaleString("de-DE")} €) wurde auf ${target.name} ausgesetzt!`);
+        showToast(`🕵️ Geheimer Hitman-Vertrag auf ${target.name} aufgegeben!`, "ok");
       }
     });
     if (activeSub === "gym") filterCardsByHeading(container, ["Gym"]);

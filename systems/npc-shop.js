@@ -86,6 +86,8 @@ export function renderNpcShopAndInventoryView({
   onUnequipGear,
   onSellGearMarket,
   onSellItemMarket,
+  onRepairWeapon,
+  onOpenCrate,
   onUseMed,
   onUseDrug
 }) {
@@ -374,6 +376,20 @@ export function renderNpcShopAndInventoryView({
         id
       });
     }
+    if ((me.blackCrates || 0) > 0) {
+      items.push({
+        uid: "crate:black",
+        cat: "tools",
+        catLabel: "Seltene Kiste",
+        icon: "📦",
+        name: "Schwarze Kiste",
+        qty: me.blackCrates,
+        unitVal: 5000,
+        meta: "Öffnen mit 1× Dietrich → Waffen-Mods, Xanax oder bis 20.000 €!",
+        kind: "crate",
+        id: "blackCrate"
+      });
+    }
 
     // 6. Rohstoffe & Zwischenprodukte
     for (const [id, qty] of Object.entries(me.resources || {})) {
@@ -457,6 +473,10 @@ export function renderNpcShopAndInventoryView({
             const itemId = eq[s.key];
             const item = getGearDef(s.key, itemId);
             const statVal = item ? (item.dmg ? `DMG ${item.dmg}` : `DEF +${item.def}`) : "Leer";
+            const isWeaponSlot = s.key === "primary" || s.key === "melee";
+            const dur = isWeaponSlot ? Math.max(0, Math.min(100, me.weaponDurability?.[s.key] ?? 100)) : 100;
+            const repairIron = me.job === "mechanic" ? 1 : 2;
+            const hasIron = (me.resources?.iron || 0) >= repairIron;
             return `
               <div class="equip-slot-card ${item ? "equipped" : "empty"}">
                 <div class="equip-slot-head">
@@ -464,8 +484,12 @@ export function renderNpcShopAndInventoryView({
                   ${item ? `<span class="badge" style="color:#4ade80">${statVal}</span>` : `<span class="badge">Leer</span>`}
                 </div>
                 <div class="equip-slot-name">${item ? item.name : "Nichts ausgerüstet"}</div>
+                ${item && isWeaponSlot ? `<div class="muted" style="font-size:0.75rem;margin-top:3px;color:${dur < 30 ? "#f87171" : "#94a3b8"}">🔧 Haltbarkeit: <strong>${dur}%</strong></div>` : ""}
                 ${item ? `
-                  <button type="button" class="btn btn-ghost btn-sm btn-unequip-slot" data-slot="${s.key}" style="margin-top:6px">Ablegen</button>
+                  <div class="btn-row" style="margin-top:6px">
+                    <button type="button" class="btn btn-ghost btn-sm btn-unequip-slot" data-slot="${s.key}">Ablegen</button>
+                    ${isWeaponSlot && dur < 100 ? `<button type="button" class="btn btn-gold btn-sm btn-repair-weapon" data-slot="${s.key}" ${hasIron ? "" : "disabled"}>🔧 Reparieren (${repairIron}× Eisen)</button>` : ""}
+                  </div>
                 ` : `
                   <div class="muted" style="font-size:0.75rem;margin-top:6px">Unten im Inventar anlegen</div>
                 `}
@@ -552,6 +576,11 @@ export function renderNpcShopAndInventoryView({
               actionsHtml = `
                 <button class="btn btn-ghost btn-sm btn-sell-inv-market" data-kind="${it.kind}" data-id="${it.id}">💰 Markt (${iPrice.toLocaleString("de-DE")} €)</button>
               `;
+            } else if (it.kind === "crate") {
+              const hasPick = (me.inventory?.lockpick || 0) >= 1;
+              actionsHtml = `
+                <button class="btn btn-gold btn-sm btn-open-crate" ${hasPick ? "" : "disabled"}>🔓 Öffnen (1× Dietrich)</button>
+              `;
             }
 
             return `
@@ -590,7 +619,7 @@ export function renderNpcShopAndInventoryView({
   const rerender = () => renderNpcShopAndInventoryView({
     container, me, section,
     onBuyBooster, onUseBooster, onSellBoosterMarket, onBuyBasicGear,
-    onBuyShopMed, onBuyShopTool, onEquipGear, onUnequipGear, onSellGearMarket, onSellItemMarket, onUseMed, onUseDrug
+    onBuyShopMed, onBuyShopTool, onEquipGear, onUnequipGear, onSellGearMarket, onSellItemMarket, onRepairWeapon, onOpenCrate, onUseMed, onUseDrug
   });
 
   container.querySelectorAll(".shop-cat-btn").forEach((b) => {
@@ -639,6 +668,8 @@ export function renderNpcShopAndInventoryView({
   container.querySelectorAll(".btn-unequip-slot").forEach((b) => b.addEventListener("click", () => onUnequipGear && onUnequipGear(b.dataset.slot)));
   container.querySelectorAll(".btn-sell-gear-market").forEach((b) => b.addEventListener("click", () => onSellGearMarket && onSellGearMarket(b.dataset.slot, b.dataset.id)));
   container.querySelectorAll(".btn-sell-inv-market").forEach((b) => b.addEventListener("click", () => onSellItemMarket && onSellItemMarket(b.dataset.kind, b.dataset.id)));
+  container.querySelectorAll(".btn-repair-weapon").forEach((b) => b.addEventListener("click", () => onRepairWeapon && onRepairWeapon(b.dataset.slot)));
+  container.querySelectorAll(".btn-open-crate").forEach((b) => b.addEventListener("click", () => onOpenCrate && onOpenCrate()));
   container.querySelectorAll(".btn-inv-use-med").forEach((b) => b.addEventListener("click", () => onUseMed && onUseMed(b.dataset.id)));
   container.querySelectorAll(".btn-inv-use-drug").forEach((b) => b.addEventListener("click", () => onUseDrug && onUseDrug(b.dataset.id)));
 }
